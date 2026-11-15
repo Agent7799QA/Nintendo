@@ -26,8 +26,9 @@
   <input type="file" accept=".json,application/json" id="source">
   <div class="row">
     <button id="analyze" disabled>1. Analyze · без изменений</button>
-    <button id="integrate" class="primary" disabled>2. Integrate</button>
+    <button id="audit" disabled>2. QA Audit · без изменений</button>
   </div>
+  <div class="row"><button id="integrate" class="primary" disabled>3. Integrate</button></div>
   <label><input id="approve" type="checkbox"> Подтверждаю, что открыт <strong>Nintendo 3DS — Development</strong>, и анализ не показал ошибок.</label>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
@@ -37,10 +38,12 @@
     const file = document.getElementById("source");
     const output = document.getElementById("output");
     const analyze = document.getElementById("analyze");
+    const audit = document.getElementById("audit");
     const integrate = document.getElementById("integrate");
     const approve = document.getElementById("approve");
     function redraw() {
       analyze.disabled = !plan;
+      audit.disabled = !plan;
       integrate.disabled = !plan || !validAnalysis || !approve.checked;
     }
     file.addEventListener("change", async () => {
@@ -58,6 +61,10 @@
       validAnalysis = false; redraw();
       output.textContent = "Проверка структуры...";
       parent.postMessage({ pluginMessage: { action: "analyze", plan } }, "*");
+    });
+    audit.addEventListener("click", () => {
+      output.textContent = "QA Audit: структурная проверка...";
+      parent.postMessage({ pluginMessage: { action: "audit", plan } }, "*");
     });
     integrate.addEventListener("click", () => {
       integrate.disabled = true; validAnalysis = false;
@@ -78,6 +85,8 @@
           addedHeight: r.totalAddedHeight, inserts: r.inserts,
           sections: r.items, errors: r.errors
         }, null, 2);
+      } else if (msg.type === "result" && msg.action === "audit") {
+        output.textContent = "QA AUDIT: " + msg.report.status + "\\n\\n" + JSON.stringify(msg.report, null, 2);
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;
