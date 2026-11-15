@@ -1,0 +1,13 @@
+{
+  "name": "nintendo-3ds-figma-local-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local Figma Plugin API helper for Nintendo 3DS educational landing page",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check figma-plugin/code.js && node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

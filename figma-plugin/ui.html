@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { font-family: Inter, Arial, sans-serif; color: var(--figma-color-text, #14212a); background: var(--figma-color-bg, #fff); }
+    body { margin: 0; padding: 19px; font-size: 13px; }
+    h1 { font-size: 19px; margin: 0 0 12px; }
+    p { line-height: 1.55; }
+    .notice { border-radius: 9px; padding: 10px 12px; background: var(--figma-color-bg-secondary, #edf6f8); line-height: 1.5; }
+    input[type=file] { margin: 15px 0; width: 100%; }
+    .row { display:flex; gap: 9px; margin-top: 13px; }
+    button { flex:1; border-radius: 8px; padding: 11px; border: 1px solid #98aab1; font-weight: 600; cursor: pointer; }
+    .primary { background: #168fa8; border-color:#168fa8; color: #fff; }
+    button:disabled { opacity: .45; cursor: default; }
+    label { display:block; line-height: 1.45; margin-top: 14px; }
+    pre { white-space:pre-wrap; overflow:auto; max-height:250px; background:var(--figma-color-bg-secondary, #f2f4f5); border-radius:10px; padding: 11px; }
+    .foot { color:var(--figma-color-text-secondary, #65747c); margin-top: 14px; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>Nintendo 3DS · Content Integrator</h1>
+  <div class="notice"><strong>Только Development.</strong> Не открывай этот плагин в исходном проекте 3DS. Изменения происходят лишь после отдельного подтверждения.</div>
+  <p>Выбери файл <code>content/restore-v1.json</code> из локального Git-репозитория.</p>
+  <input type="file" accept=".json,application/json" id="source">
+  <div class="row">
+    <button id="analyze" disabled>1. Analyze · без изменений</button>
+    <button id="integrate" class="primary" disabled>2. Integrate</button>
+  </div>
+  <label><input id="approve" type="checkbox"> Подтверждаю, что открыт <strong>Nintendo 3DS — Development</strong>, и анализ не показал ошибок.</label>
+  <pre id="output" aria-live="polite">JSON не загружен.</pre>
+  <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
+  <script>
+    let plan = null;
+    let validAnalysis = false;
+    const file = document.getElementById("source");
+    const output = document.getElementById("output");
+    const analyze = document.getElementById("analyze");
+    const integrate = document.getElementById("integrate");
+    const approve = document.getElementById("approve");
+    function redraw() {
+      analyze.disabled = !plan;
+      integrate.disabled = !plan || !validAnalysis || !approve.checked;
+    }
+    file.addEventListener("change", async () => {
+      plan = null; validAnalysis = false; approve.checked = false;
+      try {
+        const f = file.files && file.files[0];
+        if (!f) return redraw();
+        plan = JSON.parse(await f.text());
+        output.textContent = "Загружен: " + f.name + "\nСекций: " + (plan.sections || []).length;
+      } catch (e) { output.textContent = "Ошибка JSON: " + e.message; }
+      redraw();
+    });
+    approve.addEventListener("change", redraw);
+    analyze.addEventListener("click", () => {
+      validAnalysis = false; redraw();
+      output.textContent = "Проверка структуры...";
+      parent.postMessage({ pluginMessage: { action: "analyze", plan } }, "*");
+    });
+    integrate.addEventListener("click", () => {
+      integrate.disabled = true; validAnalysis = false;
+      output.textContent = "Применение изменений...";
+      parent.postMessage({ pluginMessage: { action: "integrate", plan } }, "*");
+    });
+    window.onmessage = (event) => {
+      const msg = event.data && event.data.pluginMessage;
+      if (!msg) return;
+      if (msg.type === "error") {
+        output.textContent = "ОШИБКА: " + msg.message;
+        validAnalysis = false;
+      } else if (msg.type === "result" && msg.action === "analyze") {
+        const r = msg.report;
+        validAnalysis = r.errors.length === 0;
+        output.textContent = JSON.stringify({
+          fileKey: r.fileKey, currentHeight: r.frameHeight,
+          addedHeight: r.totalAddedHeight, inserts: r.inserts,
+          sections: r.items, errors: r.errors
+        }, null, 2);
+      } else if (msg.type === "result" && msg.action === "integrate") {
+        output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
+        approve.checked = false;
+      }
+      redraw();
+    };
+  </script>
+</body>
+</html>

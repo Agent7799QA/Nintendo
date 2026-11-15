@@ -1,9 +1,58 @@
-# Nintendo 3DS — educational landing page
+# Nintendo 3DS — landing and local Figma tools
 
-An educational Nintendo 3DS landing-page project, with a local Figma plugin, editorial source content and QA checks.
+An educational Nintendo 3DS landing page for presentation to the instructor. The Figma design remains the editable source of truth; Tilda will be the final delivery platform.
 
-**Design source:** [Nintendo 3DS — Development](https://www.figma.com/design/JhR9nG7WtwFf4X34EdBsQt/Nintendo-3DS-Development?node-id=0-1)
+## Project links
 
-The original Figma file must remain unchanged. Development is the only target for design updates.
+- [Figma — Development](https://www.figma.com/design/JhR9nG7WtwFf4X34EdBsQt/Nintendo-3DS-Development?node-id=0-1) — **only editable design target**
+- [Original Figma](https://www.figma.com/design/or24v6XvbkDh57DH6E1jqi/3DS?node-id=0-1) — **DO NOT EDIT**
+- Git remote: `https://github.com/Agent7799QA/Nintendo.git`
 
-Working plugin sources and instructions live on branch `feat/figma-local-plugin` until local QA is complete.
+## Local setup
+
+```bash
+git clone https://github.com/Agent7799QA/Nintendo.git
+cd Nintendo
+git switch feat/figma-local-plugin
+node --test tests/*.test.mjs
+```
+
+No dependencies are required for the first plugin version. Node.js 20+ is recommended for its built-in test runner.
+
+## Figma plugin
+
+1. Open **Nintendo 3DS — Development** (not the original).
+2. In Figma, select **Plugins → Development → Import plugin from manifest…**.
+3. Select `figma-plugin/manifest.json` in the cloned repository.
+4. Launch **Nintendo 3DS · Local Content Integrator** via **Plugins → Development**.
+5. Choose `content/restore-v1.json` in the plugin dialog.
+6. Click **Analyze — no changes** and inspect the report.
+7. Click **Integrate** only after checking the correct Figma file and the dry run.
+8. Inspect the four new sections, edit in Figma as needed, then commit your source changes to Git.
+
+The plugin reads the local JSON through its UI. It makes **no network requests**, does **not** require Figma MCP, and **does not** edit the original Figma file.
+
+### Safety
+
+- Only the Development file key is allowed (when the editor exposes a file key).
+- Requires the expected existing section anchors.
+- Existing text nodes are **never edited or deleted**.
+- New sections are tagged `RESTORE | <id>` and repeat runs skip them.
+- Existing sections below an insertion point are shifted downward; do a screenshot review afterward.
+- Normal Figma **Undo** can reverse the plugin operation.
+
+See [docs/WORKFLOW.md](docs/WORKFLOW.md), [docs/CONTENT_AUDIT.md](docs/CONTENT_AUDIT.md), and [AGENTS.md](AGENTS.md).
+
+## What this first version does
+
+Creates editable native Figma sections for four groups of missing content:
+- The 2014–2015 **New Nintendo 3DS** milestone.
+- Original **CTR-001 specifications**, including **Nintendo DS backward compatibility**.
+- A six-item **game gallery** with headings and descriptions.
+- **Online-services closure** timeline.
+
+No photo assets are invented or pulled from the network. Existing design photos stay intact. Cover art and advanced interactions are separate follow-up tasks.
+
+## Workflow policy
+
+The main branch is stable. Work on a feature branch, run `node --test`, visually verify in **Development**, and merge to main only after QA. The local Git checkout and GitHub `origin` are the synchronization boundary.

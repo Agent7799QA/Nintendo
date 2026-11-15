@@ -1,0 +1,15 @@
+{
+  "name": "Nintendo 3DS · Local Content Integrator",
+  "id": "nintendo-3ds-local-content-integrator",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": [
+    "figma"
+  ],
+  "networkAccess": {
+    "allowedDomains": [
+      "none"
+    ]
+  }
+}

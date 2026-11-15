@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.DS_Store
+.idea/
+.vscode/
+*.log
+*.fig
+*.fig.bak
+.env
+.env.*
+!.env.example
