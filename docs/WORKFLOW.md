@@ -62,3 +62,18 @@ The Figma mockup is a design specification. It is **not** a published Tilda site
 - `Wrong Figma file`: stop. Don't work in the original.
 - `Missing font`: make sure Inter Regular and Bold are available to the plugin.
 - Partial changes: use Figma Undo, inspect the document, then re-run Analyze. Don't repeatedly click Integrate after an error.
+
+## 6. Read-only QA Audit (v0.2)
+
+After Analyze or Integrate, click **QA Audit · без изменений**. It checks:
+
+- Development-only identity signature (protects when `figma.fileKey` is hidden by Desktop);
+- presence and uniqueness of each restored section;
+- adjacency of sections to their anchor frames and section dimensions;
+- number of text layers and text crossing a section boundary;
+- large gaps and overlaps next to restored sections;
+- remaining sample filler text and the six pending game-cover illustration slots.
+
+**PASS** = no geometric/text warnings detected by these checks. **REVIEW** = inspect warnings. **FAIL** = missing/duplicate section or invalid anchor. This is **not** a substitute for screenshots, visual review or manual interaction testing.
+
+To send the report to the chat, select the text in the plugin's report field and copy it.
