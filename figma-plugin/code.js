@@ -48,9 +48,27 @@ function assertSafeTarget(plan) {
   }
 }
 
+
+function assertDevelopmentSignature(main) {
+  // Desktop Figma may not expose figma.fileKey. The original does not
+  // contain either section: both were added exclusively to Development.
+  const developmentOnlyNames = [
+    "Как работает 3D — процессная инфографика",
+    "Наследие и влияние — интегрированная секция",
+  ];
+  const missing = developmentOnlyNames.filter((name) => !main.children.some((n) => n.name === name));
+  if (missing.length) {
+    throw new Error(
+      "REFUSED: Development-only frame signature is absent: " + missing.join(", ") +
+      ". Do not attempt integration in the original or another copy."
+    );
+  }
+}
+
 function analyze(plan) {
   assertSafeTarget(plan);
   const main = findMain();
+  assertDevelopmentSignature(main);
   const items = plan.sections.map((s) => {
     const tag = PREFIX + s.id;
     const exists = main.children.some((n) => n.name === tag);
@@ -196,6 +214,122 @@ function createSection(section, main) {
   return n;
 }
 
+
+function audit(plan) {
+  // Read-only structural QA. Does not require font loads, node writes or MCP.
+  const baseline = analyze(plan);
+  const main = findMain();
+  const errors = baseline.errors.map((item) => "Anchor invalid: " + item.anchorName);
+  const warnings = [];
+  const sections = [];
+  const minTextCount = { story: 6, specs: 35, games: 19, timeline: 11 };
+
+  const getTextDescendants = (root) => {
+    const result = [];
+    const visit = (n) => {
+      if (!("children" in n)) return;
+      for (const child of n.children) {
+        if (child.type === "TEXT") result.push(child);
+        visit(child);
+      }
+    };
+    visit(root);
+    return result;
+  };
+
+  const localPos = (node, ancestor) => {
+    let p = node, x = 0, y = 0;
+    while (p && p !== ancestor) {
+      x += p.x;
+      y += p.y;
+      p = p.parent;
+    }
+    return p === ancestor ? { x, y } : null;
+  };
+
+  for (const entry of plan.sections) {
+    const matches = main.children.filter((n) => n.name === PREFIX + entry.id);
+    if (matches.length !== 1) {
+      errors.push(entry.id + ": expected exactly one restored section, found " + matches.length);
+      continue;
+    }
+    const n = matches[0];
+    const anchor = main.children.find((item) => item.name === entry.anchorName);
+    const gapAfterAnchor = anchor ? Math.round((n.y - anchor.y - anchor.height) * 100) / 100 : null;
+    if (gapAfterAnchor !== null && Math.abs(gapAfterAnchor) > 2)
+      warnings.push(entry.id + ": section is not immediately after anchor (" + gapAfterAnchor + " px)");
+    if (Math.abs(n.height - entry.height) > 1)
+      warnings.push(entry.id + ": section height differs from plan (" + n.height + " vs " + entry.height + " px)");
+    if (Math.abs(n.width - EXPECTED_MAIN_WIDTH) > 1)
+      warnings.push(entry.id + ": section width differs from 1920 px");
+
+    const texts = getTextDescendants(n);
+    const outside = [];
+    const filler = [];
+    for (const text of texts) {
+      const pos = localPos(text, n);
+      if (!pos) continue;
+      if (pos.x < -3 || pos.y < -3 ||
+          pos.x + text.width > n.width + 3 ||
+          pos.y + text.height > n.height + 3)
+        outside.push({ id: text.id, name: text.name.slice(0, 60), x: Math.round(pos.x), y: Math.round(pos.y) });
+      if (/\b(?:lorem ipsum|mauris vehicula|donec venenatis)\b/i.test(text.characters))
+        filler.push(text.id);
+    }
+    if (texts.length < minTextCount[entry.kind])
+      warnings.push(entry.id + ": only " + texts.length + " text layers; expected at least " + minTextCount[entry.kind]);
+    if (outside.length)
+      warnings.push(entry.id + ": " + outside.length + " text layers extend outside the section");
+    if (filler.length)
+      warnings.push(entry.id + ": " + filler.length + " filler text layers remain");
+
+    const imagePlaceholders = entry.kind === "games"
+      ? texts.filter((t) => t.characters.includes("Место для обложки игры")).length : 0;
+    sections.push({
+      id: entry.id, nodeId: n.id,
+      y: Math.round(n.y), height: Math.round(n.height),
+      anchor: entry.anchorName, gapAfterAnchor,
+      textLayers: texts.length, outsideText: outside, fillerText: filler,
+      pendingGameIllustrations: imagePlaceholders,
+    });
+  }
+
+  const flowNames = [
+    "интро", "что за консоль", "история 1", "история 2", "история 3",
+    "тех строение", "тех особенности", "Group 15", "Group 11",
+    "Как работает 3D — процессная инфографика",
+    "Наследие и влияние — интегрированная секция",
+  ];
+  const flow = main.children
+    .filter((n) => n.name.startsWith(PREFIX) || flowNames.includes(n.name))
+    .sort((a, b) => a.y - b.y);
+  const joins = [];
+  for (let i = 1; i < flow.length; i++) {
+    const a = flow[i - 1], b = flow[i];
+    const gap = Math.round((b.y - a.y - a.height) * 100) / 100;
+    if (a.name.startsWith(PREFIX) || b.name.startsWith(PREFIX)) {
+      joins.push({ from: a.name, to: b.name, gapPx: gap });
+      if (Math.abs(gap) > 3)
+        warnings.push("Boundary mismatch: " + a.name + " → " + b.name + " = " + gap + " px");
+    }
+  }
+  const last = flow[flow.length - 1];
+  const contentEnd = last ? Math.round(last.y + last.height) : 0;
+  if (Math.abs(main.height - contentEnd) > 3)
+    warnings.push("Main frame height " + main.height + " differs from last section end " + contentEnd);
+
+  return {
+    fileKey: figma.fileKey || "(not exposed by editor)",
+    readOnly: true,
+    frameHeight: main.height,
+    expectedRestoredSections: plan.sections.length,
+    foundRestoredSections: sections.length,
+    errors, warnings, sections, joins,
+    pendingGameIllustrations: sections.reduce((sum, s) => sum + s.pendingGameIllustrations, 0),
+    status: errors.length ? "FAIL" : warnings.length ? "REVIEW" : "PASS",
+  };
+}
+
 async function integrate(plan) {
   const before = analyze(plan);
   if (before.errors.length) {
@@ -241,6 +375,9 @@ figma.ui.onmessage = async (message) => {
     if (message.action === "analyze") {
       const report = analyze(plan);
       figma.ui.postMessage({ type: "result", action: "analyze", report });
+    } else if (message.action === "audit") {
+      const report = audit(plan);
+      figma.ui.postMessage({ type: "result", action: "audit", report });
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });
