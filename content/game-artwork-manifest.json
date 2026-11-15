@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "status": "awaiting-approved-images",
+  "target": "Nintendo 3DS — Development",
+  "section": "RESTORE | game-library",
+  "requirement": "Six distinct game cover images. Portrait or near-square preferred; preserve all authored descriptions.",
+  "artwork": [
+    {
+      "key": "super-mario-3d-land",
+      "slot": "Game illustration slot 1",
+      "title": "Super Mario 3D Land (2011)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    },
+    {
+      "key": "mario-kart-7",
+      "slot": "Game illustration slot 2",
+      "title": "Mario Kart 7 (2011)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    },
+    {
+      "key": "animal-crossing-new-leaf",
+      "slot": "Game illustration slot 3",
+      "title": "Animal Crossing: New Leaf (2012/2013)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    },
+    {
+      "key": "pokemon-xy",
+      "slot": "Game illustration slot 4",
+      "title": "Pokémon X и Pokémon Y (2013)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    },
+    {
+      "key": "zelda-a-link-between-worlds",
+      "slot": "Game illustration slot 5",
+      "title": "The Legend of Zelda: A Link Between Worlds (2013)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    },
+    {
+      "key": "fire-emblem-awakening",
+      "slot": "Game illustration slot 6",
+      "title": "Fire Emblem: Awakening (2012/2013)",
+      "localPath": null,
+      "sourceUrl": null,
+      "attribution": null
+    }
+  ]
+}
