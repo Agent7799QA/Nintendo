@@ -77,3 +77,21 @@ After Analyze or Integrate, click **QA Audit · без изменений**. It 
 **PASS** = no geometric/text warnings detected by these checks. **REVIEW** = inspect warnings. **FAIL** = missing/duplicate section or invalid anchor. This is **not** a substitute for screenshots, visual review or manual interaction testing.
 
 To send the report to the chat, select the text in the plugin's report field and copy it.
+
+## 7. Import six local game covers (v0.3)
+
+Only after structural QA and visual review of the text-only gallery:
+
+1. Prepare six **approved** PNG/JPEG files on your Mac, one for each title. Each must be within 4096 × 4096 px and smaller than 6 MiB. Avoid WebP/GIF for this importer.
+2. In the current \`Development\` document, run the local plugin and choose \`content/restore-v1.json\`.
+3. The **Обложки игр · локальный импорт** panel appears. Select six files, explicitly mapped to the game titles.
+4. Click **Проверить обложки**. This only validates the file metadata and existing Figma card slots.
+5. Confirm the names/slots, check the separate artwork confirmation checkbox, then click **Загрузить 6 обложек + уплотнить галерею**.
+6. Plugin decodes images locally and writes six image fills with \`FIT\`, hides the old placeholder labels, and resizes existing cards without changing title/description strings.
+7. The gallery is shortened from 1390 to 1080 px, shifting following content up by 310 px (only if not already compacted).
+8. Run **QA Audit**. Expected: \`pendingGameIllustrations: 0\`, no errors, expected overall page height **24,663 px** if starting from 24,973 px.
+9. Export the six-game gallery as a PNG and visually inspect that covers are assigned correctly. **This is a user-initiated change**; the plugin never auto-imports.
+
+Safety: a second import will not replace existing picture fills. To intentionally change an image, do so in Figma manually or develop a separate approved replace mode. If anything appears clipped or an error occurs after Apply, use Figma **Undo**, report the error and investigate before retrying.
+
+Image pixels are never stored in Git. The manifest holds only planned artwork slots. No external network calls are made by the plugin.

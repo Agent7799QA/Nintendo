@@ -16,6 +16,11 @@
     button:disabled { opacity: .45; cursor: default; }
     label { display:block; line-height: 1.45; margin-top: 14px; }
     pre { white-space:pre-wrap; overflow:auto; max-height:250px; background:var(--figma-color-bg-secondary, #f2f4f5); border-radius:10px; padding: 11px; }
+    #artwork-pane { border-top:1px solid #c4d1d6; padding-top: 13px; margin-top: 22px; }
+    #artwork-pane h2 { font-size: 15px; }
+    .cover-field { margin: 11px 0; }
+    .cover-field label { font-weight: 600; margin: 0 0 4px; }
+    .cover-field input { width: 100%; }
     .foot { color:var(--figma-color-text-secondary, #65747c); margin-top: 14px; font-size: 11px; }
   </style>
 </head>
@@ -30,6 +35,15 @@
   </div>
   <div class="row"><button id="integrate" class="primary" disabled>3. Integrate</button></div>
   <label><input id="approve" type="checkbox"> Подтверждаю, что открыт <strong>Nintendo 3DS — Development</strong>, и анализ не показал ошибок.</label>
+
+  <section id="artwork-pane" hidden>
+    <h2>Обложки игр · локальный импорт</h2>
+    <p>Выбери шесть разных изображений. PNG/JPEG, максимум 4096 × 4096 px и 6 МиБ на файл. Изображения останутся в Figma, передача в интернет отключена.</p>
+    <div id="cover-fields"></div>
+    <div class="row"><button id="preview-artwork" disabled>Проверить обложки</button></div>
+    <label><input type="checkbox" id="artwork-approve"> Подтверждаю правильность файлов и разрешаю изменение галереи в Development.</label>
+    <div class="row"><button id="import-artwork" class="primary" disabled>Загрузить 6 обложек + уплотнить галерею</button></div>
+  </section>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
   <script>
@@ -41,17 +55,28 @@
     const audit = document.getElementById("audit");
     const integrate = document.getElementById("integrate");
     const approve = document.getElementById("approve");
+    const artworkPane = document.getElementById("artwork-pane");
+    const artworkFields = document.getElementById("cover-fields");
+    const previewArtworkBtn = document.getElementById("preview-artwork");
+    const importArtworkBtn = document.getElementById("import-artwork");
+    const artworkApprove = document.getElementById("artwork-approve");
+    let artworkPreviewValid = false;
+    let artworkInputs = [];
     function redraw() {
       analyze.disabled = !plan;
       audit.disabled = !plan;
       integrate.disabled = !plan || !validAnalysis || !approve.checked;
+      const complete = artworkInputs.length === 6 && artworkInputs.every((n) => n.files && n.files.length === 1);
+      previewArtworkBtn.disabled = !plan || !complete;
+      importArtworkBtn.disabled = !plan || !complete || !artworkPreviewValid || !artworkApprove.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false;
+      plan = null; validAnalysis = false; approve.checked = false; artworkPreviewValid = false; artworkApprove.checked = false; artworkPane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
         plan = JSON.parse(await f.text());
+        populateArtworkFields();
         output.textContent = "Загружен: " + f.name + "\nСекций: " + (plan.sections || []).length;
       } catch (e) { output.textContent = "Ошибка JSON: " + e.message; }
       redraw();
@@ -71,6 +96,85 @@
       output.textContent = "Применение изменений...";
       parent.postMessage({ pluginMessage: { action: "integrate", plan } }, "*");
     });
+
+    function populateArtworkFields() {
+      artworkFields.textContent = "";
+      artworkInputs = [];
+      artworkPreviewValid = false;
+      artworkApprove.checked = false;
+      const section = (plan.sections || []).find((s) => s.id === "game-library");
+      if (!section || !Array.isArray(section.games) || section.games.length !== 6) return;
+      section.games.forEach((game, index) => {
+        const box = document.createElement("div");
+        box.className = "cover-field";
+        const label = document.createElement("label");
+        label.textContent = (index + 1) + ". " + game.title;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".png,.jpg,.jpeg,image/png,image/jpeg";
+        input.addEventListener("change", () => { artworkPreviewValid = false; artworkApprove.checked = false; redraw(); });
+        box.append(label, input);
+        artworkFields.append(box);
+        artworkInputs.push(input);
+      });
+      artworkPane.hidden = false;
+    }
+    function readDimensions(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { const dimensions = { width: img.naturalWidth, height: img.naturalHeight };
+          URL.revokeObjectURL(url); resolve(dimensions); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Cannot decode: " + file.name)); };
+        img.src = url;
+      });
+    }
+    async function coverMetadata() {
+      const out = [];
+      for (let i = 0; i < 6; i++) {
+        const f = artworkInputs[i] && artworkInputs[i].files[0];
+        if (!f) throw new Error("Choose all six images.");
+        if (!["image/jpeg", "image/png"].includes(f.type)) throw new Error("Only JPEG/PNG: " + f.name);
+        if (f.size < 1 || f.size > 6 * 1024 * 1024) throw new Error("File too large: " + f.name);
+        const size = await readDimensions(f);
+        if (size.width < 20 || size.height < 20 || size.width > 4096 || size.height > 4096)
+          throw new Error("Image dimensions must be 20–4096 px: " + f.name);
+        out.push({ index:i, name:f.name, mime:f.type, size:f.size, width:size.width, height:size.height });
+      }
+      return out;
+    }
+    function readBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(",")[1]);
+        reader.onerror = () => reject(new Error("File read failed: " + file.name));
+        reader.readAsDataURL(file);
+      });
+    }
+    previewArtworkBtn.addEventListener("click", async () => {
+      artworkPreviewValid = false; redraw();
+      try {
+        output.textContent = "Проверка шести изображений…";
+        const files = await coverMetadata();
+        parent.postMessage({ pluginMessage:{ action:"preview-artwork", plan, files } }, "*");
+      } catch (e) { output.textContent = "Ошибка проверки: " + e.message; redraw(); }
+    });
+    artworkApprove.addEventListener("change", redraw);
+    importArtworkBtn.addEventListener("click", async () => {
+      artworkPreviewValid = false;
+      importArtworkBtn.disabled = true;
+      try {
+        output.textContent = "Чтение локальных изображений…";
+        const meta = await coverMetadata();
+        const files = [];
+        for (const item of meta) {
+          const base64 = await readBase64(artworkInputs[item.index].files[0]);
+          files.push({ ...item, base64 });
+        }
+        output.textContent = "Передача шести файлов в Figma…";
+        parent.postMessage({ pluginMessage:{ action:"import-artwork", plan, files } }, "*");
+      } catch (e) { output.textContent = "Ошибка загрузки: " + e.message; redraw(); }
+    });
     window.onmessage = (event) => {
       const msg = event.data && event.data.pluginMessage;
       if (!msg) return;
@@ -87,6 +191,13 @@
         }, null, 2);
       } else if (msg.type === "result" && msg.action === "audit") {
         output.textContent = "QA AUDIT: " + msg.report.status + "\\n\\n" + JSON.stringify(msg.report, null, 2);
+      } else if (msg.type === "result" && msg.action === "preview-artwork") {
+        artworkPreviewValid = true;
+        output.textContent = "ПРЕДПРОСМОТР — без изменений\n\n" + JSON.stringify(msg.report, null, 2);
+      } else if (msg.type === "result" && msg.action === "import-artwork") {
+        output.textContent = "ИМПОРТ ЗАВЕРШЁН\n\n" + JSON.stringify(msg.report, null, 2)
+          + "\n\nТеперь запусти QA Audit и проверь галерею визуально.";
+        artworkApprove.checked = false; artworkPreviewValid = false;
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;

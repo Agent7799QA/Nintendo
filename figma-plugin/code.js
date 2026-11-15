@@ -258,8 +258,14 @@ function audit(plan) {
     const gapAfterAnchor = anchor ? Math.round((n.y - anchor.y - anchor.height) * 100) / 100 : null;
     if (gapAfterAnchor !== null && Math.abs(gapAfterAnchor) > 2)
       warnings.push(entry.id + ": section is not immediately after anchor (" + gapAfterAnchor + " px)");
-    if (Math.abs(n.height - entry.height) > 1)
-      warnings.push(entry.id + ": section height differs from plan (" + n.height + " vs " + entry.height + " px)");
+    const isCompletedGallery = entry.kind === "games" &&
+      n.children.filter((c) => c.name.startsWith("Game ")).length === 6 &&
+      n.children.filter((c) => c.name.startsWith("Game ")).every((c, i) =>
+        c.children.some((x) => x.name === "Game illustration slot " + (i + 1) &&
+          Array.isArray(x.fills) && x.fills.some((p) => p.type === "IMAGE" && p.imageHash)));
+    const expectedHeight = isCompletedGallery ? GALLERY_COMPACT_HEIGHT : entry.height;
+    if (Math.abs(n.height - expectedHeight) > 1)
+      warnings.push(entry.id + ": section height differs from expected (" + n.height + " vs " + expectedHeight + " px)");
     if (Math.abs(n.width - EXPECTED_MAIN_WIDTH) > 1)
       warnings.push(entry.id + ": section width differs from 1920 px");
 
@@ -284,7 +290,10 @@ function audit(plan) {
       warnings.push(entry.id + ": " + filler.length + " filler text layers remain");
 
     const imagePlaceholders = entry.kind === "games"
-      ? texts.filter((t) => t.characters.includes("Место для обложки игры")).length : 0;
+      ? n.children.filter((c) => c.name.startsWith("Game "))
+        .filter((c, i) => !c.children.some((x) => x.name === "Game illustration slot " + (i + 1) &&
+          Array.isArray(x.fills) && x.fills.some((p) => p.type === "IMAGE" && p.imageHash))).length
+      : 0;
     sections.push({
       id: entry.id, nodeId: n.id,
       y: Math.round(n.y), height: Math.round(n.height),
@@ -369,6 +378,152 @@ async function integrate(plan) {
   };
 }
 
+
+/* Artwork import v0.3: approved local PNG/JPEG files only. */
+const GALLERY_COMPACT_HEIGHT = 1080;
+const MAX_ARTWORK_BYTES = 6 * 1024 * 1024;
+const ALLOWED_ARTWORK_MIMES = ["image/png", "image/jpeg"];
+
+function artworkTarget(plan) {
+  const baseline = analyze(plan); // Includes file/Development-only signature checks.
+  if (baseline.errors.length) throw new Error("Invalid content anchors. Run Analyze.");
+  const main = findMain();
+  const entry = plan.sections.find((s) => s.id === "game-library" && s.kind === "games");
+  if (!entry || !Array.isArray(entry.games) || entry.games.length !== 6)
+    throw new Error("Game gallery with six entries was not found in the content plan.");
+  const galleries = main.children.filter((n) => n.name === PREFIX + "game-library");
+  if (galleries.length !== 1) throw new Error("Expected one integrated game gallery.");
+  const gallery = galleries[0];
+  const cards = entry.games.map((game, i) => {
+    const match = gallery.children.filter((n) => n.name === "Game " + (i + 1) + " — " + game.title);
+    if (match.length !== 1) throw new Error("Game card " + (i + 1) + " not found or duplicated.");
+    const card = match[0];
+    const slots = card.children.filter((n) => n.type === "RECTANGLE" &&
+      n.name === "Game illustration slot " + (i + 1));
+    if (slots.length !== 1) throw new Error("Image slot not found in game card " + (i + 1));
+    const titles = card.children.filter((n) => n.type === "TEXT" && n.characters === game.title);
+    const descriptions = card.children.filter((n) => n.type === "TEXT" && n.characters === game.description);
+    if (titles.length !== 1 || descriptions.length !== 1)
+      throw new Error("Author text mismatch in game card " + (i + 1) + "; refusing to change it.");
+    const placeholder = card.children.find((n) =>
+      n.type === "TEXT" && n.characters === "Место для обложки игры");
+    if (!placeholder) throw new Error("Original cover placeholder missing in game card " + (i + 1));
+    const filled = Array.isArray(slots[0].fills)
+      && slots[0].fills.some((p) => p.type === "IMAGE" && p.imageHash);
+    return { index: i, card, slot: slots[0], title: titles[0], description: descriptions[0], placeholder, filled: !!filled };
+  });
+  return { main, gallery, entry, cards };
+}
+
+function validateArtworkFiles(files, expectBytes) {
+  if (!Array.isArray(files) || files.length !== 6)
+    throw new Error("Choose one image for each of the six game cards.");
+  const seen = new Set();
+  for (const f of files) {
+    if (!f || !Number.isInteger(f.index) || f.index < 0 || f.index > 5 || seen.has(f.index))
+      throw new Error("Image indices are duplicated or out of range.");
+    seen.add(f.index);
+    if (typeof f.name !== "string" || f.name.length < 1 || f.name.length > 240)
+      throw new Error("Invalid local image filename.");
+    if (!ALLOWED_ARTWORK_MIMES.includes(f.mime))
+      throw new Error("Use PNG or JPEG, not " + f.mime + " (" + f.name + ")");
+    if (!Number.isFinite(f.size) || f.size <= 0 || f.size > MAX_ARTWORK_BYTES)
+      throw new Error("Image must be 1 byte–6 MiB: " + f.name);
+    if (!Number.isInteger(f.width) || !Number.isInteger(f.height) ||
+      f.width < 20 || f.height < 20 || f.width > 4096 || f.height > 4096)
+      throw new Error("Image dimensions must be 20–4096 px: " + f.name);
+    if (expectBytes && (typeof f.base64 !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(f.base64)))
+      throw new Error("Image data missing or invalid: " + f.name);
+  }
+}
+
+function previewArtwork(plan, files) {
+  const { gallery, cards } = artworkTarget(plan);
+  validateArtworkFiles(files, false);
+  const coversLoaded = cards.filter((c) => c.filled).length;
+  const willImport = cards.filter((c) => !c.filled).length;
+  return {
+    readOnly: true,
+    sectionId: gallery.id, galleryHeight: gallery.height,
+    completeCovers: coversLoaded,
+    files: files.map((f) => ({ index: f.index + 1, name: f.name,
+      pixels: f.width + "x" + f.height, sizeBytes: f.size })),
+    missingCovers: willImport,
+    willCompact: gallery.height !== GALLERY_COMPACT_HEIGHT,
+    expectedHeightAfter: GALLERY_COMPACT_HEIGHT,
+    note: "Existing image fills and author text will not be replaced."
+  };
+}
+
+async function importArtwork(plan, files) {
+  const preview = previewArtwork(plan, files); // complete read-only preflight
+  validateArtworkFiles(files, true);
+  const { main, gallery, cards } = artworkTarget(plan);
+  const needsCompact = gallery.height !== GALLERY_COMPACT_HEIGHT;
+  if (!preview.missingCovers && !needsCompact)
+    return { changed: false, imported: 0, skipped: 6, compacted: false };
+
+  // Verify *all* image data before touching scene nodes. Figma supports <=4096px.
+  const images = [];
+  for (const f of [...files].sort((a, b) => a.index - b.index)) {
+    const bytes = figma.base64Decode(f.base64);
+    if (bytes.length !== f.size) throw new Error("Image byte count mismatch: " + f.name);
+    const image = figma.createImage(bytes);
+    const actualSize = await image.getSizeAsync();
+    if (actualSize.width !== f.width || actualSize.height !== f.height)
+      throw new Error("Image dimensions changed during import: " + f.name);
+    images[f.index] = image;
+  }
+  await prepareFonts();
+
+  let imported = 0;
+  for (const item of cards) {
+    if (!item.filled) {
+      item.slot.fills = [{ type: "IMAGE", scaleMode: "FIT", imageHash: images[item.index].hash }];
+      item.slot.setPluginData("nintendo3ds-source-name", files.find((f) => f.index === item.index).name);
+      imported++;
+    }
+    const c = item.card;
+    c.resize(535, 400);
+    item.slot.x = 24;
+    item.slot.y = 24;
+    item.slot.resize(170, 255);
+    item.title.fontSize = 23;
+    item.title.resize(292, 44);
+    item.title.textAutoResize = "HEIGHT";
+    item.title.x = 216;
+    item.title.y = 25;
+    item.description.fontSize = 18;
+    item.description.resize(292, 50);
+    item.description.textAutoResize = "HEIGHT";
+    item.description.x = 216;
+    item.description.y = item.title.y + item.title.height + 18;
+    item.placeholder.visible = false;
+    if (item.description.y + item.description.height > c.height - 14)
+      throw new Error("Game description overflows in card " + (item.index + 1) +
+        ". Use Figma Undo and inspect; no author text was truncated.");
+    c.y = 205 + Math.floor(item.index / 3) * 430;
+  }
+
+  let heightChange = 0;
+  const oldHeight = gallery.height;
+  if (needsCompact) {
+    heightChange = GALLERY_COMPACT_HEIGHT - oldHeight;
+    const oldEnd = gallery.y + oldHeight;
+    const following = main.children.filter((n) =>
+      n !== gallery && n.y >= oldEnd - 0.1);
+    gallery.resize(gallery.width, GALLERY_COMPACT_HEIGHT);
+    for (const node of following) node.y += heightChange;
+    main.resize(main.width, main.height + heightChange);
+  }
+  return {
+    changed: imported > 0 || needsCompact,
+    imported, skipped: 6 - imported, compacted: needsCompact,
+    galleryHeight: gallery.height, mainHeight: main.height,
+    shiftedBy: heightChange, sectionId: gallery.id
+  };
+}
+
 figma.ui.onmessage = async (message) => {
   try {
     const plan = message.plan;
@@ -378,6 +533,12 @@ figma.ui.onmessage = async (message) => {
     } else if (message.action === "audit") {
       const report = audit(plan);
       figma.ui.postMessage({ type: "result", action: "audit", report });
+    } else if (message.action === "preview-artwork") {
+      const report = previewArtwork(plan, message.files);
+      figma.ui.postMessage({ type: "result", action: "preview-artwork", report });
+    } else if (message.action === "import-artwork") {
+      const report = await importArtwork(plan, message.files);
+      figma.ui.postMessage({ type: "result", action: "import-artwork", report });
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });

@@ -72,3 +72,29 @@ test('QA path does not call mutation helpers', () => {
     assert.equal(body.includes(forbidden), false, forbidden + ' cannot appear in read-only audit');
   }
 });
+
+test('Artwork importer has a read-only preview and requires all six files', () => {
+  const script = read('figma-plugin/code.js');
+  assert.match(script, /function previewArtwork\(plan, files\)/);
+  assert.match(script, /function validateArtworkFiles\(files, expectBytes\)/);
+  assert.match(script, /files\.length !== 6/);
+  assert.match(script, /ALLOWED_ARTWORK_MIMES/);
+  assert.match(script, /getSizeAsync\(\)/);
+  assert.match(script, /figma\.base64Decode/);
+});
+
+test('Import is triggered only from approved local files in plugin UI', () => {
+  const ui = read('figma-plugin/ui.html');
+  assert.match(ui, /type = "file"/);
+  assert.match(ui, /action:"preview-artwork"/);
+  assert.match(ui, /action:"import-artwork"/);
+  assert.match(ui, /artworkPreviewValid && !artworkApprove\.checked|!artworkPreviewValid \|\| !artworkApprove\.checked/);
+});
+
+test('Gallery layout preserves text and uses actual images with FIT mode', () => {
+  const script = read('figma-plugin/code.js');
+  assert.match(script, /scaleMode: "FIT"/);
+  assert.match(script, /GALLERY_COMPACT_HEIGHT = 1080/);
+  assert.match(script, /item\.placeholder\.visible = false/);
+  assert.doesNotMatch(script.slice(script.indexOf('async function importArtwork')), /\.characters\s*=/);
+});
