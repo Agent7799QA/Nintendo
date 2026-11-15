@@ -45,3 +45,30 @@ test('Figma manifest uses a local-only plugin, no external host', () => {
   assert.ok(read('figma-plugin/code.js').includes('TARGET_FILE_KEY'));
   assert.ok(read('figma-plugin/code.js').includes('assertSafeTarget'));
 });
+
+test('Development file is guarded by two unique frame names when fileKey is unavailable', () => {
+  const code = read('figma-plugin/code.js');
+  assert.match(code, /assertDevelopmentSignature\(main\)/);
+  assert.match(code, /Наследие и влияние — интегрированная секция/);
+  assert.match(code, /Как работает 3D — процессная инфографика/);
+});
+
+test('Local plugin exposes a read-only QA audit route', () => {
+  const code = read('figma-plugin/code.js');
+  const ui = read('figma-plugin/ui.html');
+  assert.match(code, /function audit\(plan\)/);
+  assert.match(code, /message.action === "audit"/);
+  assert.match(ui, /id="audit"/);
+  assert.match(ui, /QA AUDIT:/);
+});
+
+test('QA path does not call mutation helpers', () => {
+  const code = read('figma-plugin/code.js');
+  const start = code.indexOf('function audit(plan) {');
+  const end = code.indexOf('async function integrate(plan) {', start);
+  assert.ok(start >= 0 && end > start);
+  const body = code.slice(start, end);
+  for (const forbidden of ['createSection(', 'addText(', 'addRect(', '.resize(', '.remove(', 'await prepareFonts(']) {
+    assert.equal(body.includes(forbidden), false, forbidden + ' cannot appear in read-only audit');
+  }
+});
