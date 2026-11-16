@@ -95,3 +95,10 @@ Only after structural QA and visual review of the text-only gallery:
 Safety: a second import will not replace existing picture fills. To intentionally change an image, do so in Figma manually or develop a separate approved replace mode. If anything appears clipped or an error occurs after Apply, use Figma **Undo**, report the error and investigate before retrying.
 
 Image pixels are never stored in Git. The manifest holds only planned artwork slots. No external network calls are made by the plugin.
+
+## 8. Artwork preflight safety (v0.4)
+
+- Before editing the six existing cards, the plugin measures each title and description on temporary text clones; clones are removed immediately after measurement.
+- If any description will overflow the compact 400px card, import stops before modifying existing card positions/fills. The original content is not truncated.
+- All image dimensions and byte counts must pass Figma decoding before the first existing-card change. New image assets may be loaded into Figma during preflight, but they are not applied as fills until validation passes.
+- Figma Undo is still the recovery path for unexpected editor/runtime errors during the final apply phase. Preflight protects expected validation failures; it is not a full database transaction.

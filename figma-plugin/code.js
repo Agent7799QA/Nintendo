@@ -455,6 +455,53 @@ function previewArtwork(plan, files) {
   };
 }
 
+
+async function preflightArtworkLayout(cards) {
+  // Text is measured on temporary clones so all six descriptions are validated
+  // before any existing card is resized or receives an image fill.
+  const fonts = [];
+  const names = new Set();
+  for (const item of cards) {
+    for (const text of [item.title, item.description]) {
+      const used = typeof text.getRangeAllFontNames === "function"
+        ? text.getRangeAllFontNames(0, text.characters.length)
+        : [text.fontName];
+      for (const name of used) {
+        if (!name || typeof name.family !== "string" || typeof name.style !== "string") {
+          throw new Error("Unknown font in game " + (item.index + 1) + "; cannot safely measure text.");
+        }
+        const key = name.family + "|" + name.style;
+        if (!names.has(key)) { names.add(key); fonts.push(name); }
+      }
+    }
+  }
+  await Promise.all(fonts.map((font) => figma.loadFontAsync(font)));
+
+  function measure(text, fontSize, width) {
+    const clone = text.clone();
+    try {
+      clone.textAutoResize = "NONE";
+      clone.resize(width, Math.max(50, text.height));
+      clone.fontSize = fontSize;
+      clone.textAutoResize = "HEIGHT";
+      return clone.height;
+    } finally {
+      clone.remove();
+    }
+  }
+  return cards.map((item) => {
+    const titleHeight = measure(item.title, 23, 292);
+    const descriptionHeight = measure(item.description, 18, 292);
+    const descriptionY = 25 + titleHeight + 18;
+    if (![titleHeight, descriptionHeight].every(Number.isFinite) ||
+      descriptionY + descriptionHeight > 400 - 14) {
+      throw new Error("Game card " + (item.index + 1) +
+        " will overflow compact layout. No existing card was modified.");
+    }
+    return { index: item.index, titleHeight, descriptionHeight, descriptionY };
+  });
+}
+
 async function importArtwork(plan, files) {
   const preview = previewArtwork(plan, files); // complete read-only preflight
   validateArtworkFiles(files, true);
@@ -463,7 +510,10 @@ async function importArtwork(plan, files) {
   if (!preview.missingCovers && !needsCompact)
     return { changed: false, imported: 0, skipped: 6, compacted: false };
 
-  // Verify *all* image data before touching scene nodes. Figma supports <=4096px.
+  // Measure all six existing titles/descriptions before changing any card.
+  await prepareFonts();
+  const measured = await preflightArtworkLayout(cards);
+  // Verify *all* image data before touching existing scene nodes. Figma supports <=4096px.
   const images = [];
   for (const f of [...files].sort((a, b) => a.index - b.index)) {
     const bytes = figma.base64Decode(f.base64);
@@ -474,7 +524,6 @@ async function importArtwork(plan, files) {
       throw new Error("Image dimensions changed during import: " + f.name);
     images[f.index] = image;
   }
-  await prepareFonts();
 
   let imported = 0;
   for (const item of cards) {
@@ -497,11 +546,10 @@ async function importArtwork(plan, files) {
     item.description.resize(292, 50);
     item.description.textAutoResize = "HEIGHT";
     item.description.x = 216;
-    item.description.y = item.title.y + item.title.height + 18;
+    item.description.y = measured[item.index].descriptionY;
     item.placeholder.visible = false;
-    if (item.description.y + item.description.height > c.height - 14)
-      throw new Error("Game description overflows in card " + (item.index + 1) +
-        ". Use Figma Undo and inspect; no author text was truncated.");
+    // The exact overflow check has already been completed against temporary
+    // text clones. Do not throw mid-apply and leave half the gallery updated.
     c.y = 205 + Math.floor(item.index / 3) * 430;
   }
 

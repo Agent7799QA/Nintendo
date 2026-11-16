@@ -11,9 +11,35 @@ const games=plan.sections.find(s=>s.id==="game-library").games;
 const files=games.map((_,index)=>({index,name:"cover-"+index+".png",mime:"image/png",size:3,width:600,height:900,base64:"AQID"}));
 
 function node(type,name,y=0,h=400,characters=""){
-  return {type,name,id:"mock-"+name,x:0,y,width:1920,height:h,characters,children:[],fills:[{type:"SOLID"}],
+  const n={type,name,id:"mock-"+name,x:0,y,width:1920,height:h,characters,children:[],fills:[{type:"SOLID"}],
     visible:true,fontSize:20,textAutoResize:"NONE",fontName:{family:"Inter",style:"Regular"},
-    resize(w,z){this.width=w;this.height=z;},setPluginData(){}};
+    resize(w,z){this.width=w;this.height=z;},setPluginData(){},
+    clone(){
+      const sample=node(this.type,this.name,this.y,this.height,this.characters);
+      sample.width=this.width; sample.fontSize=this.fontSize;
+      sample.textAutoResize=this.textAutoResize;
+      if(this.parent) add(this.parent,sample);
+      // Figma recalculates layout when textAutoResize becomes HEIGHT.
+      Object.defineProperty(sample,"textAutoResize",{
+        get(){return this._autoResize || "NONE";},
+        set(value){
+          this._autoResize=value;
+          if(value==="HEIGHT"){
+            const charsPerLine=Math.max(8,Math.floor(this.width/(this.fontSize*0.53)));
+            this.height=Math.ceil(this.characters.length/charsPerLine)*Math.ceil(this.fontSize*1.35);
+          }
+        }
+      });
+      return sample;
+    },
+    remove(){
+      if(this.parent){
+        const i=this.parent.children.indexOf(this);
+        if(i>=0)this.parent.children.splice(i,1);
+      }
+    }
+  };
+  return n;
 }
 function add(p,n){p.children.push(n);n.parent=p;return n;}
 function setup(){
@@ -81,4 +107,32 @@ test("original document without Development-only signatures is rejected",()=>{
   const {main,api}=setup();
   main.children=main.children.filter(n=>!n.name.includes("инфографика")&&!n.name.includes("интегрированная секция"));
   assert.throws(()=>api.previewArtwork(plan,files),/REFUSED/);
+});
+
+test("too-long author text refuses import before modifying any original card",async()=>{
+  const {main,gal,api}=setup();
+  const extended=structuredClone(plan);
+  const g=extended.sections.find(s=>s.id==="game-library").games[5];
+  g.description="Длинное описание. ".repeat(100);
+  const card=gal.children.find(c=>c.name.startsWith("Game 6 "));
+  card.children[3].characters=g.description;
+  await assert.rejects(()=>api.importArtwork(extended,files),/will overflow compact layout/);
+  assert.equal(main.height,24973);
+  assert.equal(gal.height,1390);
+  for(const c of gal.children.filter(c=>c.name.startsWith("Game "))) {
+    assert.equal(c.children[0].fills[0].type,"SOLID");
+    assert.equal(c.height,522);
+  }
+  assert.equal(gal.children.filter(c=>c.name==="Game 6 — "+g.title).length,1);
+  assert.equal(card.children.filter(x=>x.type==="TEXT").length,3);
+});
+
+test("invalid image dimensions abort before any existing card mutations",async()=>{
+  const {main,gal,api}=setup();
+  const modified=files.map(x=>({...x}));
+  modified[4].width=1400;
+  await assert.rejects(()=>api.importArtwork(plan,modified),/dimensions changed/);
+  assert.equal(main.height,24973);
+  assert.equal(gal.height,1390);
+  assert.equal(gal.children.filter(c=>c.name.startsWith("Game ")).every(c=>c.children[0].fills[0].type==="SOLID"),true);
 });
