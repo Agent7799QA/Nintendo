@@ -71,7 +71,7 @@ function setup(){
     loadFontAsync:async()=>{},base64Decode:()=>Uint8Array.from([1,2,3]),
     createImage:()=>({hash:"image-sha",getSizeAsync:async()=>({width:600,height:900})})};
   const api=new Function("figma","__html__",script+
-    "\nreturn {analyze,audit,previewArtwork,importArtwork};")(figma,"");
+    "\nreturn {analyze,audit,previewArtwork,importArtwork,previewDesktopGallery,compactDesktopGallery};")(figma,"");
   return {main,gal,api};
 }
 
@@ -135,4 +135,70 @@ test("invalid image dimensions abort before any existing card mutations",async()
   assert.equal(main.height,24973);
   assert.equal(gal.height,1390);
   assert.equal(gal.children.filter(c=>c.name.startsWith("Game ")).every(c=>c.children[0].fills[0].type==="SOLID"),true);
+});
+
+test("desktop-only compaction preserves six covers and all authored game text",async()=>{
+  const {main,gal,api}=setup();
+  await api.importArtwork(plan,files);
+  const before=api.previewDesktopGallery(plan);
+  assert.equal(before.readOnly,true);
+  assert.equal(before.currentGalleryHeight,1080);
+  assert.equal(before.expectedGalleryHeight,900);
+  assert.equal(before.currentPageHeight,24663);
+  assert.equal(before.expectedPageHeight,24483);
+  assert.equal(main.height,24663);
+  const coverHashes=gal.children.filter(c=>c.name.startsWith("Game ")).map(c=>c.children[0].fills[0].imageHash);
+  const result=await api.compactDesktopGallery(plan);
+  assert.equal(result.changed,true);
+  assert.equal(result.shiftedBy,-180);
+  assert.equal(main.height,24483);
+  assert.equal(gal.height,900);
+  const cards=gal.children.filter(c=>c.name.startsWith("Game "));
+  cards.forEach((c,i)=>{
+    assert.equal(c.height,310);
+    assert.equal(c.y,205+Math.floor(i/3)*340);
+    assert.equal(c.children[0].fills[0].imageHash,coverHashes[i]);
+    assert.equal(c.children[2].characters,games[i].title);
+    assert.equal(c.children[3].characters,games[i].description);
+  });
+  assert.equal(api.audit(plan).pendingGameIllustrations,0);
+  const repeated=await api.compactDesktopGallery(plan);
+  assert.equal(repeated.changed,false);
+  assert.equal(main.height,24483);
+  const repeatImport=await api.importArtwork(plan,files);
+  assert.equal(repeatImport.changed,false);
+  assert.equal(main.height,24483);
+});
+
+test("desktop compaction refuses incomplete gallery before any writes",async()=>{
+  const {main,gal,api}=setup();
+  assert.throws(()=>api.previewDesktopGallery(plan),/six original covers/);
+  await assert.rejects(()=>api.compactDesktopGallery(plan),/six original covers/);
+  assert.equal(main.height,24973);
+  assert.equal(gal.height,1390);
+});
+
+test("desktop compaction aborts before writes if the actual text would overflow",async()=>{
+  const {main,gal,api}=setup();
+  await api.importArtwork(plan,files);
+  const tooLong=JSON.parse(JSON.stringify(plan));
+  const g=tooLong.sections.find(s=>s.id==="game-library").games[4];
+  g.description=g.description+" Дополнительный абзац.".repeat(20);
+  const card=gal.children.find(c=>c.name.startsWith("Game 5 "));
+  card.children[3].characters=g.description;
+  await assert.rejects(()=>api.compactDesktopGallery(tooLong),/will overflow compact layout/);
+  assert.equal(main.height,24663);
+  assert.equal(gal.height,1080);
+  assert.equal(gal.children.filter(c=>c.name.startsWith("Game ")).every(c=>c.height===400),true);
+});
+
+test("desktop compaction refuses changed layout geometry without writes",async()=>{
+  const {main,gal,api}=setup();
+  await api.importArtwork(plan,files);
+  const card=gal.children.find(c=>c.name.startsWith("Game 3 "));
+  card.height=375;
+  assert.throws(()=>api.previewDesktopGallery(plan),/edited after import/);
+  await assert.rejects(()=>api.compactDesktopGallery(plan),/edited after import/);
+  assert.equal(main.height,24663);
+  assert.equal(gal.height,1080);
 });

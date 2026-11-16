@@ -18,6 +18,8 @@
     pre { white-space:pre-wrap; overflow:auto; max-height:250px; background:var(--figma-color-bg-secondary, #f2f4f5); border-radius:10px; padding: 11px; }
     #artwork-pane { border-top:1px solid #c4d1d6; padding-top: 13px; margin-top: 22px; }
     #artwork-pane h2 { font-size: 15px; }
+    #desktop-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
+    #desktop-pane h2 { font-size:15px; }
 .cover-field { margin: 12px 0; display:flex; gap:12px; align-items:center; padding:6px; border:1px solid #dbe6eb; border-radius:9px; }
     .cover-details { min-width:0; flex:1; }
     .cover-thumb { width:76px; height:99px; object-fit:contain; background:#f4f7f8; border-radius:7px; }
@@ -48,6 +50,13 @@
     <label><input type="checkbox" id="artwork-approve"> Подтверждаю правильность файлов и разрешаю изменение галереи в Development.</label>
     <div class="row"><button id="import-artwork" class="primary" disabled>Загрузить 6 обложек + уплотнить галерею</button></div>
   </section>
+  <section id="desktop-pane" hidden>
+    <h2>Десктоп · компактная галерея (отдельное действие)</h2>
+    <p>После импорта обложек можно уменьшить карточки с 400 до 310 px, а галерею с 1080 до 900 px. Тексты и изображения не заменяются; макет будет проверен перед применением.</p>
+    <div class="row"><button id="preview-desktop" disabled>Предпросмотр компоновки · без изменений</button></div>
+    <label><input type="checkbox" id="desktop-approve"> Подтверждаю изменение только десктопной галереи в Development.</label>
+    <div class="row"><button id="apply-desktop" class="primary" disabled>Уплотнить десктопную галерею</button></div>
+  </section>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
   <script>
@@ -64,6 +73,19 @@
     const previewArtworkBtn = document.getElementById("preview-artwork");
     const importArtworkBtn = document.getElementById("import-artwork");
     const artworkApprove = document.getElementById("artwork-approve");
+    const desktopPane = document.getElementById("desktop-pane");
+    const desktopPreviewBtn = document.getElementById("preview-desktop");
+    const desktopApplyBtn = document.getElementById("apply-desktop");
+    const desktopApprove = document.getElementById("desktop-approve");
+    let desktopPreviewRequestId = 0;
+    let desktopPreviewReady = false;
+    let desktopPreviewWillChange = false;
+    function invalidateDesktopPreview() {
+      desktopPreviewRequestId++;
+      desktopPreviewReady = false;
+      desktopPreviewWillChange = false;
+      desktopApprove.checked = false;
+    }
     let artworkPreviewValid = false;
     let artworkInputs = [];
     let artworkPreviewRequestId = 0;
@@ -94,9 +116,12 @@
       const complete = artworkInputs.length === 6 && artworkInputs.every((n) => n.files && n.files.length === 1);
       previewArtworkBtn.disabled = !plan || !complete;
       importArtworkBtn.disabled = !plan || !complete || !artworkPreviewValid || !artworkApprove.checked;
+      desktopPreviewBtn.disabled = !plan;
+      desktopApplyBtn.disabled = !plan || !desktopPreviewReady ||
+        !desktopPreviewWillChange || !desktopApprove.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; artworkInputs = [];
+      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
@@ -174,6 +199,7 @@
         artworkInputs.push(input);
       });
       artworkPane.hidden = false;
+      desktopPane.hidden = false;
     }
     function readDimensions(file) {
       return new Promise((resolve, reject) => {
@@ -248,6 +274,21 @@
         parent.postMessage({ pluginMessage:{ action:"import-artwork", plan, files } }, "*");
       } catch (e) { output.textContent = "Ошибка загрузки: " + e.message; redraw(); }
     });
+    desktopPreviewBtn.addEventListener("click", () => {
+      invalidateDesktopPreview();
+      desktopPreviewBtn.disabled = true;
+      output.textContent = "Проверка десктопной геометрии без изменений...";
+      parent.postMessage({ pluginMessage:{
+        action:"preview-desktop-gallery", requestId:desktopPreviewRequestId, plan } }, "*");
+    });
+    desktopApprove.addEventListener("change", redraw);
+    desktopApplyBtn.addEventListener("click", () => {
+      if (!desktopPreviewReady || !desktopPreviewWillChange || !desktopApprove.checked) return;
+      desktopPreviewReady = false;
+      desktopApplyBtn.disabled = true;
+      output.textContent = "Уплотнение десктопной галереи...";
+      parent.postMessage({ pluginMessage:{ action:"apply-desktop-gallery", plan } }, "*");
+    });
     window.onmessage = (event) => {
       const msg = event.data && event.data.pluginMessage;
       if (!msg) return;
@@ -274,6 +315,17 @@
         output.textContent = "ИМПОРТ ЗАВЕРШЁН\n\n" + JSON.stringify(msg.report, null, 2)
           + "\n\nТеперь запусти QA Audit и проверь галерею визуально.";
         invalidateArtworkPreview();
+      } else if (msg.type === "result" && msg.action === "preview-desktop-gallery") {
+        if (msg.requestId !== desktopPreviewRequestId) return;
+        desktopPreviewReady = true;
+        desktopPreviewWillChange = msg.report.willChange;
+        output.textContent = "ДЕСКТОП: ПРЕДПРОСМОТР — без изменений\n\n" +
+          JSON.stringify(msg.report, null, 2);
+      } else if (msg.type === "result" && msg.action === "apply-desktop-gallery") {
+        invalidateDesktopPreview();
+        output.textContent = "ДЕСКТОП: ПРИМЕНЕНО\n\n" +
+          JSON.stringify(msg.report, null, 2) +
+          "\n\nЗапусти QA Audit и экспортируй обновлённую галерею.";
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;

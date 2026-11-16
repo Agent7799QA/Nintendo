@@ -115,3 +115,18 @@ test('Import requires metadata matching the last approved preview', () => {
   assert.match(ui, /artworkApprovedSignature !== originalSignature/);
   assert.match(ui, /invalidateArtworkPreview\(\)/);
 });
+
+test('Desktop compaction is opt-in, separate from artwork import and mobile layout',()=>{
+  const script=read('figma-plugin/code.js');
+  const ui=read('figma-plugin/ui.html');
+  assert.match(script,/function previewDesktopGallery\(plan\)/);
+  assert.match(script,/async function compactDesktopGallery\(plan\)/);
+  assert.match(script,/DESKTOP_GALLERY_HEIGHT = 900/);
+  assert.match(script,/DESKTOP_CARD_HEIGHT = 310/);
+  assert.match(ui,/id="preview-desktop"/);
+  assert.match(ui,/id="desktop-approve"/);
+  assert.match(ui,/id="apply-desktop"/);
+  assert.match(ui,/!desktopPreviewReady \|\|/);
+  assert.match(ui,/!desktopApprove\.checked/);
+  assert.doesNotMatch(script,/mobileGallery|responsiveMobile/i);
+});

@@ -106,3 +106,20 @@ Image pixels are never stored in Git. The manifest holds only planned artwork sl
 ## 9. Artwork preview UX (v0.4)
 
 After selecting an image, the local plugin shows its thumbnail directly beside the game title and the file size. The preview uses local blob URLs, which are revoked when files change; it does not fetch or upload cover art. The image file list is tied to the last successful Preview response by a request ID and file-selection fingerprint (name, bytes, MIME, modification time). Changing a file invalidates approval, so the six-image check must be run again before Import.
+
+
+## 10. Desktop gallery refinement — optional v0.5
+
+**Mobile layout is explicitly out of scope.** The accepted 1080px gallery is a stable checkpoint (see `docs/QA_2026-11-16_GALLERY.md`). A separate, manually approved desktop-only action addresses the remaining excessive blank space without changing the image files or any existing text.
+
+In the Development Figma document, open the local integrator and choose `content/restore-v1.json`. Under **«Десктоп · компактная галерея»**, click **«Предпросмотр компоновки · без изменений»**. This is read-only and reports the expected height change. If desired, check the **separate confirmation checkbox** and click **«Уплотнить десктопную галерею»**.
+
+Expected geometry after a single successful apply (if starting from accepted state):
+- 6 card frames: height **400 → 310 px**, 3-column layout preserved, two rows separated by 30px;
+- gallery section: height **1080 → 900 px** (−180);
+- whole page: **24663 → 24483 px** (−180);
+- no change to images, image hashes, text strings, horizontal positions or gallery section order.
+
+Before changing any existing node the plugin checks Development-only file identity, six completed covers, exact expected pre-existing card geometry and *measures all actual Figma text on temporary clones*. If any title/description cannot fit with a 14px bottom inset, it refuses the operation without resizing the original cards. The original art import remains idempotent if run again after this desktop refinement.
+
+After apply, run **QA Audit**, export the gallery as PNG and compare with the accepted 2026-11-16 screenshot. Audit accepts both 1080px (original accepted) and 900px (optional optimized) galleries; neither state is automatically applied or reverted. **Do not apply directly to the original Figma file.** Figma Undo/version history is available for recovery.

@@ -263,9 +263,18 @@ function audit(plan) {
       n.children.filter((c) => c.name.startsWith("Game ")).every((c, i) =>
         c.children.some((x) => x.name === "Game illustration slot " + (i + 1) &&
           Array.isArray(x.fills) && x.fills.some((p) => p.type === "IMAGE" && p.imageHash)));
-    const expectedHeight = isCompletedGallery ? GALLERY_COMPACT_HEIGHT : entry.height;
-    if (Math.abs(n.height - expectedHeight) > 1)
-      warnings.push(entry.id + ": section height differs from expected (" + n.height + " vs " + expectedHeight + " px)");
+    const acceptedHeights = isCompletedGallery
+      ? [GALLERY_COMPACT_HEIGHT, DESKTOP_GALLERY_HEIGHT] : [entry.height];
+    if (!acceptedHeights.some((h) => Math.abs(n.height - h) <= 1))
+      warnings.push(entry.id + ": section height differs from expected (" + n.height +
+        " vs " + acceptedHeights.join("/") + " px)");
+    if (entry.kind === "games" && Math.abs(n.height - DESKTOP_GALLERY_HEIGHT) < 1) {
+      const gameCards = n.children.filter((c) => c.name.startsWith("Game "));
+      if (gameCards.length !== 6 || gameCards.some((c, i) =>
+        Math.abs(c.height - DESKTOP_CARD_HEIGHT) > 1 ||
+        Math.abs(c.y - (205 + Math.floor(i / 3) * DESKTOP_ROW_STEP)) > 1))
+        warnings.push(entry.id + ": compact desktop card geometry is inconsistent");
+    }
     if (Math.abs(n.width - EXPECTED_MAIN_WIDTH) > 1)
       warnings.push(entry.id + ": section width differs from 1920 px");
 
@@ -381,6 +390,9 @@ async function integrate(plan) {
 
 /* Artwork import v0.3: approved local PNG/JPEG files only. */
 const GALLERY_COMPACT_HEIGHT = 1080;
+const DESKTOP_GALLERY_HEIGHT = 900;
+const DESKTOP_CARD_HEIGHT = 310;
+const DESKTOP_ROW_STEP = 340;
 const MAX_ARTWORK_BYTES = 6 * 1024 * 1024;
 const ALLOWED_ARTWORK_MIMES = ["image/png", "image/jpeg"];
 
@@ -449,14 +461,14 @@ function previewArtwork(plan, files) {
     files: files.map((f) => ({ index: f.index + 1, name: f.name,
       pixels: f.width + "x" + f.height, sizeBytes: f.size })),
     missingCovers: willImport,
-    willCompact: gallery.height !== GALLERY_COMPACT_HEIGHT,
+    willCompact: gallery.height > GALLERY_COMPACT_HEIGHT,
     expectedHeightAfter: GALLERY_COMPACT_HEIGHT,
     note: "Existing image fills and author text will not be replaced."
   };
 }
 
 
-async function preflightArtworkLayout(cards) {
+async function preflightArtworkLayout(cards, limitHeight = 400) {
   // Text is measured on temporary clones so all six descriptions are validated
   // before any existing card is resized or receives an image fill.
   const fonts = [];
@@ -494,7 +506,7 @@ async function preflightArtworkLayout(cards) {
     const descriptionHeight = measure(item.description, 18, 292);
     const descriptionY = 25 + titleHeight + 18;
     if (![titleHeight, descriptionHeight].every(Number.isFinite) ||
-      descriptionY + descriptionHeight > 400 - 14) {
+      descriptionY + descriptionHeight > limitHeight - 14) {
       throw new Error("Game card " + (item.index + 1) +
         " will overflow compact layout. No existing card was modified.");
     }
@@ -506,7 +518,9 @@ async function importArtwork(plan, files) {
   const preview = previewArtwork(plan, files); // complete read-only preflight
   validateArtworkFiles(files, true);
   const { main, gallery, cards } = artworkTarget(plan);
-  const needsCompact = gallery.height !== GALLERY_COMPACT_HEIGHT;
+  const needsCompact = gallery.height > GALLERY_COMPACT_HEIGHT;
+  if (gallery.height < GALLERY_COMPACT_HEIGHT && preview.missingCovers)
+    throw new Error("A compact desktop gallery has missing images. Refusing to reset its layout.");
   if (!preview.missingCovers && !needsCompact)
     return { changed: false, imported: 0, skipped: 6, compacted: false };
 
@@ -572,6 +586,72 @@ async function importArtwork(plan, files) {
   };
 }
 
+
+/* Desktop-only v0.5: independent, opt-in vertical layout refinement. */
+function desktopGalleryTarget(plan) {
+  const target = artworkTarget(plan);
+  const { gallery, cards } = target;
+  if (cards.some((c) => !c.filled))
+    throw new Error("All six original covers must be imported before desktop compaction.");
+  const initial = Math.abs(gallery.height - GALLERY_COMPACT_HEIGHT) < 1;
+  const finished = Math.abs(gallery.height - DESKTOP_GALLERY_HEIGHT) < 1;
+  if (!initial && !finished)
+    throw new Error("Unknown gallery height; manual edits may exist. Refusing to overwrite layout.");
+  const cardHeight = initial ? 400 : DESKTOP_CARD_HEIGHT;
+  const rowStep = initial ? 430 : DESKTOP_ROW_STEP;
+  for (const item of cards) {
+    const c = item.card;
+    if (Math.abs(c.width - 535) > 1 || Math.abs(c.height - cardHeight) > 1 ||
+      Math.abs(c.y - (205 + Math.floor(item.index / 3) * rowStep)) > 1) {
+      throw new Error("Game card " + (item.index + 1) +
+        " was edited after import. Refusing automatic layout changes.");
+    }
+    if (item.slot.y + item.slot.height > DESKTOP_CARD_HEIGHT - 14)
+      throw new Error("Game cover " + (item.index + 1) + " cannot fit the shorter card.");
+  }
+  return { ...target, initial, finished };
+}
+
+function previewDesktopGallery(plan) {
+  const { main, gallery, cards, finished } = desktopGalleryTarget(plan);
+  return {
+    readOnly: true, willChange: !finished, galleryId: gallery.id,
+    currentGalleryHeight: gallery.height, expectedGalleryHeight: DESKTOP_GALLERY_HEIGHT,
+    currentPageHeight: main.height,
+    expectedPageHeight: main.height + (finished ? 0 : DESKTOP_GALLERY_HEIGHT - gallery.height),
+    currentCardHeight: cards[0].card.height, expectedCardHeight: DESKTOP_CARD_HEIGHT,
+    preserved: ["six cover image fills", "all original titles", "all original descriptions"],
+    note: "Before apply all six titles and descriptions will be measured on temporary clones."
+  };
+}
+
+async function compactDesktopGallery(plan) {
+  const before = previewDesktopGallery(plan);
+  if (!before.willChange) return {
+    changed: false, galleryHeight: DESKTOP_GALLERY_HEIGHT,
+    mainHeight: before.currentPageHeight, shiftedBy: 0
+  };
+  const { main, gallery, cards } = desktopGalleryTarget(plan);
+  // All text is measured before the first modification to an existing scene node.
+  await preflightArtworkLayout(cards, DESKTOP_CARD_HEIGHT);
+  const oldHeight = gallery.height;
+  const difference = DESKTOP_GALLERY_HEIGHT - oldHeight;
+  const oldEnd = gallery.y + oldHeight;
+  const following = main.children.filter((n) => n !== gallery && n.y >= oldEnd - 0.1);
+  for (const item of cards) {
+    item.card.resize(item.card.width, DESKTOP_CARD_HEIGHT);
+    item.card.y = 205 + Math.floor(item.index / 3) * DESKTOP_ROW_STEP;
+  }
+  gallery.resize(gallery.width, DESKTOP_GALLERY_HEIGHT);
+  for (const node of following) node.y += difference;
+  main.resize(main.width, main.height + difference);
+  return {
+    changed: true, modifiedCards: 6, preservedImageFills: true,
+    galleryHeight: gallery.height, mainHeight: main.height,
+    shiftedBy: difference, galleryId: gallery.id
+  };
+}
+
 figma.ui.onmessage = async (message) => {
   try {
     const plan = message.plan;
@@ -587,6 +667,13 @@ figma.ui.onmessage = async (message) => {
     } else if (message.action === "import-artwork") {
       const report = await importArtwork(plan, message.files);
       figma.ui.postMessage({ type: "result", action: "import-artwork", report });
+    } else if (message.action === "preview-desktop-gallery") {
+      const report = previewDesktopGallery(plan);
+      figma.ui.postMessage({ type: "result", action: "preview-desktop-gallery",
+        requestId: message.requestId, report });
+    } else if (message.action === "apply-desktop-gallery") {
+      const report = await compactDesktopGallery(plan);
+      figma.ui.postMessage({ type: "result", action: "apply-desktop-gallery", report });
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });
