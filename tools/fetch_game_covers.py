@@ -11,6 +11,8 @@ import argparse
 import hashlib
 import json
 import os
+import subprocess
+import tempfile
 from pathlib import Path
 import sys
 from urllib.error import HTTPError, URLError
@@ -22,6 +24,7 @@ DEFAULT_OUT = Path("artwork/source")
 MAX_BYTES = 6 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 TRUSTED_HOST = "thumbnails.libretro.com"
+GITHUB_MIRROR = "https://github.com/libretro-thumbnails/Nintendo_-_Nintendo_3DS.git"
 
 
 class DownloadError(RuntimeError):
@@ -112,6 +115,81 @@ def download_one(url: str, destination: Path, *, force: bool, opener=None) -> di
             "sha256": hashlib.sha256(body).hexdigest()}
 
 
+
+def download_from_github(sources: list[dict], destination: Path, *, force: bool) -> list[dict]:
+    """Retrieve only missing files from Libretro's public GitHub mirror.
+
+    Sparse checkout avoids downloading a large 3DS image collection.
+    A temporary repository is deleted after source PNGs are verified.
+    """
+    needed = [(item, destination / item["localFilename"]) for item in sources
+              if force or not (destination / item["localFilename"]).exists()]
+    if not needed:
+        return [{"status": "exists", "name": item["localFilename"],
+                 "bytes": (destination / item["localFilename"]).stat().st_size}
+                for item in sources]
+
+    names = []
+    for entry, _ in needed:
+        name = entry.get("catalogFilename")
+        if not isinstance(name, str) or Path(name).name != name or not name.endswith(".png"):
+            raise DownloadError("Unexpected GitHub mirror filename in catalog")
+        names.append("Named_Boxarts/" + name)
+
+    def run_git(args: list[str]) -> None:
+        try:
+            result = subprocess.run(args, capture_output=True, text=True,
+                                    timeout=180, check=False)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise DownloadError("Could not run GitHub mirror checkout: " + str(exc)) from exc
+        if result.returncode:
+            summary = (result.stderr or result.stdout or "unknown git failure").strip()
+            raise DownloadError("GitHub mirror checkout failed: " + summary[:1000])
+
+    with tempfile.TemporaryDirectory(prefix="nintendo-3ds-github-") as tmp:
+        clone = Path(tmp) / "mirror"
+        run_git(["git", "clone", "--depth", "1", "--filter=blob:none",
+                 "--sparse", "--no-tags", "--branch", "master", GITHUB_MIRROR, str(clone)])
+        run_git(["git", "-C", str(clone), "sparse-checkout", "set", "--no-cone", *names])
+
+        # Full preflight before modifying local source assets.
+        payloads = []
+        for entry, target in needed:
+            mirror_file = clone / "Named_Boxarts" / entry["catalogFilename"]
+            if not mirror_file.is_file():
+                raise DownloadError("Image was not found in GitHub mirror: " +
+                                    entry["catalogFilename"])
+            size = mirror_file.stat().st_size
+            if size <= 0 or size > MAX_BYTES:
+                raise DownloadError("GitHub image size is invalid: " + entry["catalogFilename"])
+            data = mirror_file.read_bytes()
+            if not data.startswith(PNG_SIGNATURE):
+                raise DownloadError("GitHub mirror did not contain a PNG: " +
+                                    entry["catalogFilename"])
+            payloads.append((target, data))
+
+    destination.mkdir(parents=True, exist_ok=True)
+    results = []
+    for target, data in payloads:
+        if target.exists() and not force:
+            results.append({"status": "exists", "name": target.name,
+                            "bytes": target.stat().st_size})
+            continue
+        staged = target.with_name("." + target.name + ".partial")
+        try:
+            with staged.open("wb") as out:
+                out.write(data)
+                out.flush()
+                os.fsync(out.fileno())
+            staged.replace(target)
+        finally:
+            if staged.exists():
+                staged.unlink()
+        results.append({"status": "downloaded-github", "name": target.name,
+                        "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()})
+    return results
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fetch 7 Nintendo 3DS cover references into local-only ignored files")
@@ -120,18 +198,35 @@ def main(argv: list[str] | None = None) -> int:
                         help="List verified reference URLs without downloading")
     parser.add_argument("--force", action="store_true",
                         help="Explicitly overwrite existing local source images")
+    parser.add_argument("--via", choices=("auto", "libretro", "github"), default="auto",
+                        help="Use Libretro host, GitHub mirror, or try both (default: auto)")
     args = parser.parse_args(argv)
     try:
         sources = catalog_sources()
-        for entry in sources:
-            target = args.output / entry["localFilename"]
-            if args.dry_run:
+        if args.dry_run:
+            for entry in sources:
+                target = args.output / entry["localFilename"]
                 print(f'[REFERENCE] {target}: {entry["imageReferenceUrl"]}')
-                continue
-            item = download_one(entry["imageReferenceUrl"], target, force=args.force)
+            print("[GITHUB MIRROR]", GITHUB_MIRROR)
+            return 0
+        if args.via == "github":
+            results = download_from_github(sources, args.output, force=args.force)
+        else:
+            results = []
+            try:
+                for entry in sources:
+                    target = args.output / entry["localFilename"]
+                    results.append(download_one(entry["imageReferenceUrl"], target,
+                                                force=args.force))
+            except DownloadError as exc:
+                if args.via == "libretro":
+                    raise
+                print("Primary Libretro source unavailable:", exc, file=sys.stderr)
+                print("Trying GitHub mirror via sparse checkout...", file=sys.stderr)
+                results = download_from_github(sources, args.output, force=args.force)
+        for item in results:
             print(f'[{item["status"]}] {item["name"]} ({item["bytes"]} bytes)')
-        if not args.dry_run:
-            print("All sources are local, ignored by Git. Publication rights still require review.")
+        print("Files kept locally and ignored by Git. Publication rights still require review.")
     except (DownloadError, OSError, ValueError, KeyError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1

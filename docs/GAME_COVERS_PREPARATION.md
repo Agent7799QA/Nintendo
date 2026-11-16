@@ -99,3 +99,16 @@ python3 tools/prepare_game_covers.py
 
 **Права:** наличие файла в открытом каталоге и учебная цель не дают автоматической лицензии на публичный веб-сайт. Локальный анализ и публикация в Tilda — разные этапы; для последней отдельно проверь правовое основание.
 
+## Резервный источник при DNS-ошибке
+
+Если `thumbnails.libretro.com` не разрешается по DNS (сообщение `[Errno 8] nodename nor servname provided`), локальный загрузчик теперь **автоматически** пробует GitHub-зеркало `libretro-thumbnails/Nintendo_-_Nintendo_3DS` через `git clone --filter=blob:none --sparse`. Требуется работающий `github.com` и современный Git; глобальные настройки DNS менять не требуется.
+
+```bash
+git pull --ff-only origin feat/figma-local-plugin
+npm run check
+python3 tools/fetch_game_covers.py --via github
+python3 tools/prepare_game_covers.py --dry-run
+python3 tools/prepare_game_covers.py
+```
+
+Опция `--via github` принудительно использует зеркало, минуя недоступный домен; без параметра режим `auto` пробует основной источник и затем GitHub. GitHub-клон временный, выбираются только семь файлов `Named_Boxarts`. Перед записью проверяются размеры и PNG-сигнатура всех выбранных файлов. Если имена в зеркале не совпадут с каталогом, загрузчик остановится и покажет конкретную проблему. Реальная работа зеркала на Mac ещё требует проверки. Авторские права на публикацию остаются неподтверждёнными.

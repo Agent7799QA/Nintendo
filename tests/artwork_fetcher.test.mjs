@@ -39,3 +39,21 @@ test("Original artwork is kept outside Git, not included in repository",()=>{
   assert.match(ignore,/artwork\/ready\//);
   assert.equal(catalog.legalReview.status,"NOT_CLEARED_FOR_PUBLICATION");
 });
+
+test("When Libretro DNS fails, fetcher supports a sparse GitHub mirror fallback",()=>{
+  assert.match(script,/GITHUB_MIRROR = "https:\/\/github\.com\/libretro-thumbnails\/Nintendo_-_Nintendo_3DS\.git"/);
+  assert.match(script,/def download_from_github\(sources:/);
+  assert.match(script,/--filter=blob:none/);
+  assert.match(script,/sparse-checkout", "set", "--no-cone"/);
+  assert.match(script,/choices=\("auto", "libretro", "github"\)/);
+  assert.match(script,/Trying GitHub mirror via sparse checkout/);
+});
+
+test("Mirror checkout validates every selected PNG before local writes",()=>{
+  const preflight=script.slice(script.indexOf("def download_from_github("),script.indexOf("def main("));
+  assert.ok(preflight.indexOf("if not data.startswith(PNG_SIGNATURE)") <
+    preflight.indexOf("destination.mkdir(parents=True, exist_ok=True)"));
+  assert.match(preflight,/mirror_file\.is_file\(\)/);
+  assert.match(preflight,/size > MAX_BYTES/);
+  assert.match(preflight,/staged\.replace\(target\)/);
+});
