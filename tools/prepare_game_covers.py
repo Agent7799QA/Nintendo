@@ -113,7 +113,7 @@ def prepare(source: Path, destination: Path, *, dry_run: bool, force: bool) -> l
         return rows
 
     destination.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="nintendo-3ds-cover-staging-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=".nintendo-3ds-cover-staging-", dir=destination) as tmp:
         stage = Path(tmp)
         for row in rows:
             image = compose([loaded[n] for n in row["sources"]])
