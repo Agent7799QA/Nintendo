@@ -1,0 +1,158 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-11-16",
+  "purpose": "References only. No copyrighted cover images distributed.",
+  "legalReview": {
+    "status": "NOT_CLEARED_FOR_PUBLICATION",
+    "nintendoCopyright": "https://www.nintendo.com/en-gb/Legal-information/Copyright/Copyright-625949.html",
+    "nintendoGameContentGuidelines": "https://www.nintendo.co.jp/networkservice_guideline/en/index.html",
+    "explanation": "Reference links and private educational use are not automatically reproduction permissions. Check applicable law or obtain permission before publishing."
+  },
+  "sourceDirectory": "artwork/source",
+  "preparedDirectory": "artwork/ready",
+  "script": "tools/prepare_game_covers.py",
+  "imageTarget": {
+    "width": 600,
+    "height": 900,
+    "format": "PNG",
+    "maxBytes": 6291456
+  },
+  "sources": [
+    {
+      "localFilename": "01-super-mario-3d-land.png",
+      "catalogFilename": "Super Mario 3D Land (Europe) (En,Fr,De,Es,It,Nl,Pt,Ru).png",
+      "gameKey": "super-mario-3d-land",
+      "slot": 1,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Super%20Mario%203D%20Land%20(Europe)%20(En%2CFr%2CDe%2CEs%2CIt%2CNl%2CPt%2CRu).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Original 3DS European release"
+    },
+    {
+      "localFilename": "02-mario-kart-7.png",
+      "catalogFilename": "Mario Kart 7 (Europe) (En,Fr,De,Es,It,Nl,Pt,Ru).png",
+      "gameKey": "mario-kart-7",
+      "slot": 2,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Mario%20Kart%207%20(Europe)%20(En%2CFr%2CDe%2CEs%2CIt%2CNl%2CPt%2CRu).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Original 3DS European release"
+    },
+    {
+      "localFilename": "03-animal-crossing-new-leaf.png",
+      "catalogFilename": "Animal Crossing - New Leaf (Europe) (En,Fr,De,Es,It).png",
+      "gameKey": "animal-crossing-new-leaf",
+      "slot": 3,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Animal%20Crossing%20-%20New%20Leaf%20(Europe)%20(En%2CFr%2CDe%2CEs%2CIt).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Original New Leaf, not Welcome amiibo"
+    },
+    {
+      "localFilename": "04a-pokemon-x.png",
+      "catalogFilename": "Pokemon X (Europe) (En,Ja,Fr,De,Es,It,Ko).png",
+      "gameKey": "pokemon-xy",
+      "slot": 4,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Pokemon%20X%20(Europe)%20(En%2CJa%2CFr%2CDe%2CEs%2CIt%2CKo).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Both X and Y are required for card 4"
+    },
+    {
+      "localFilename": "04b-pokemon-y.png",
+      "catalogFilename": "Pokemon Y (Europe) (En,Ja,Fr,De,Es,It,Ko).png",
+      "gameKey": "pokemon-xy",
+      "slot": 4,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Pokemon%20Y%20(Europe)%20(En%2CJa%2CFr%2CDe%2CEs%2CIt%2CKo).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Both X and Y are required for card 4"
+    },
+    {
+      "localFilename": "05-zelda-a-link-between-worlds.png",
+      "catalogFilename": "Legend of Zelda, The - A Link Between Worlds (Europe) (En,Fr,De,Es,It).png",
+      "gameKey": "zelda-a-link-between-worlds",
+      "slot": 5,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Legend%20of%20Zelda%2C%20The%20-%20A%20Link%20Between%20Worlds%20(Europe)%20(En%2CFr%2CDe%2CEs%2CIt).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Original 3DS European release"
+    },
+    {
+      "localFilename": "06-fire-emblem-awakening.png",
+      "catalogFilename": "Fire Emblem - Awakening (Europe) (En,Fr,De,Es,It).png",
+      "gameKey": "fire-emblem-awakening",
+      "slot": 6,
+      "region": "Europe",
+      "imageReferenceUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/Fire%20Emblem%20-%20Awakening%20(Europe)%20(En%2CFr%2CDe%2CEs%2CIt).png",
+      "catalogUrl": "https://thumbnails.libretro.com/Nintendo%20-%20Nintendo%203DS/Named_Boxarts/",
+      "identifiedFromDirectory": true,
+      "rightsStatus": "UNVERIFIED",
+      "publicUseAllowed": null,
+      "note": "Original 3DS European release"
+    }
+  ],
+  "output": [
+    {
+      "slot": 1,
+      "localFilename": "01-super-mario-3d-land.png",
+      "sources": [
+        "01-super-mario-3d-land.png"
+      ]
+    },
+    {
+      "slot": 2,
+      "localFilename": "02-mario-kart-7.png",
+      "sources": [
+        "02-mario-kart-7.png"
+      ]
+    },
+    {
+      "slot": 3,
+      "localFilename": "03-animal-crossing-new-leaf.png",
+      "sources": [
+        "03-animal-crossing-new-leaf.png"
+      ]
+    },
+    {
+      "slot": 4,
+      "localFilename": "04-pokemon-x-y.png",
+      "sources": [
+        "04a-pokemon-x.png",
+        "04b-pokemon-y.png"
+      ]
+    },
+    {
+      "slot": 5,
+      "localFilename": "05-zelda-a-link-between-worlds.png",
+      "sources": [
+        "05-zelda-a-link-between-worlds.png"
+      ]
+    },
+    {
+      "slot": 6,
+      "localFilename": "06-fire-emblem-awakening.png",
+      "sources": [
+        "06-fire-emblem-awakening.png"
+      ]
+    }
+  ]
+}

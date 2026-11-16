@@ -10,3 +10,7 @@ coverage/
 .env
 .env.*
 !.env.example
+
+# Local game artwork: never commit cover scans or generated image files.
+artwork/source/
+artwork/ready/

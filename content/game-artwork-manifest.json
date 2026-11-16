@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "status": "awaiting-approved-images",
+  "version": 3,
+  "status": "sources-identified-rights-not-cleared",
   "target": "Nintendo 3DS — Development",
   "section": "RESTORE | game-library",
   "requirement": "Six distinct game cover images. Portrait or near-square preferred; preserve all authored descriptions.",
@@ -13,7 +13,9 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/SUPER-MARIO-3D-LAND-274908.html",
-      "referenceNote": "2011 original game presentation"
+      "referenceNote": "2011 original game presentation",
+      "preparedFilename": "01-super-mario-3d-land.png",
+      "rightsStatus": "not-cleared-for-publication"
     },
     {
       "key": "mario-kart-7",
@@ -23,7 +25,9 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Mario-Kart-7-274402.html",
-      "referenceNote": "2011 original game presentation"
+      "referenceNote": "2011 original game presentation",
+      "preparedFilename": "02-mario-kart-7.png",
+      "rightsStatus": "not-cleared-for-publication"
     },
     {
       "key": "animal-crossing-new-leaf",
@@ -33,7 +37,9 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Animal-Crossing-New-Leaf-Welcome-amiibo-273841.html",
-      "referenceNote": "2013 original New Leaf cartridge art preferred; beware 2016 Welcome amiibo reissue"
+      "referenceNote": "2013 original New Leaf cartridge art preferred; beware 2016 Welcome amiibo reissue",
+      "preparedFilename": "03-animal-crossing-new-leaf.png",
+      "rightsStatus": "not-cleared-for-publication"
     },
     {
       "key": "pokemon-xy",
@@ -43,7 +49,9 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/eu/media/downloads/games_8/3ds_pokemonxandy_1/PokemonXandY_Brochure_nlBE.pdf",
-      "referenceNote": "Combined Pokémon X and Pokémon Y presentation from Nintendo"
+      "referenceNote": "Combined Pokémon X and Pokémon Y presentation from Nintendo",
+      "preparedFilename": "04-pokemon-x-y.png",
+      "rightsStatus": "not-cleared-for-publication"
     },
     {
       "key": "zelda-a-link-between-worlds",
@@ -53,7 +61,9 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/The-Legend-of-Zelda-A-Link-Between-Worlds-765381.html",
-      "referenceNote": "2013 original game presentation"
+      "referenceNote": "2013 original game presentation",
+      "preparedFilename": "05-zelda-a-link-between-worlds.png",
+      "rightsStatus": "not-cleared-for-publication"
     },
     {
       "key": "fire-emblem-awakening",
@@ -63,8 +73,20 @@
       "sourceUrl": null,
       "attribution": null,
       "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Fire-Emblem-Awakening-725039.html",
-      "referenceNote": "2013 European release game presentation"
+      "referenceNote": "2013 European release game presentation",
+      "preparedFilename": "06-fire-emblem-awakening.png",
+      "rightsStatus": "not-cleared-for-publication"
     }
   ],
-  "guidance": "Official product pages are reference sources only, NOT proof of a license to reproduce artwork. sourceUrl, attribution, and localPath intentionally remain null until actual artwork has been selected and authorized."
+  "guidance": "Reference images are not licensed for republication by the reference catalog. Only prepare and use local source files where there is permission or applicable legal basis; never commit copyrighted imagery to Git.",
+  "assetPreparation": {
+    "catalog": "content/game-cover-source-catalog.json",
+    "sourceDirectory": "artwork/source/",
+    "outputDirectory": "artwork/ready/",
+    "tool": "tools/prepare_game_covers.py",
+    "rawFilesRequired": 7,
+    "preparedFilesExpected": 6,
+    "rightsStatus": "not-cleared-for-publication",
+    "downloadableArtworkIncluded": false
+  }
 }
