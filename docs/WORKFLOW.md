@@ -102,3 +102,7 @@ Image pixels are never stored in Git. The manifest holds only planned artwork sl
 - If any description will overflow the compact 400px card, import stops before modifying existing card positions/fills. The original content is not truncated.
 - All image dimensions and byte counts must pass Figma decoding before the first existing-card change. New image assets may be loaded into Figma during preflight, but they are not applied as fills until validation passes.
 - Figma Undo is still the recovery path for unexpected editor/runtime errors during the final apply phase. Preflight protects expected validation failures; it is not a full database transaction.
+
+## 9. Artwork preview UX (v0.4)
+
+After selecting an image, the local plugin shows its thumbnail directly beside the game title and the file size. The preview uses local blob URLs, which are revoked when files change; it does not fetch or upload cover art. The image file list is tied to the last successful Preview response by a request ID and file-selection fingerprint (name, bytes, MIME, modification time). Changing a file invalidates approval, so the six-image check must be run again before Import.

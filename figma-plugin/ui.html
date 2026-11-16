@@ -18,7 +18,11 @@
     pre { white-space:pre-wrap; overflow:auto; max-height:250px; background:var(--figma-color-bg-secondary, #f2f4f5); border-radius:10px; padding: 11px; }
     #artwork-pane { border-top:1px solid #c4d1d6; padding-top: 13px; margin-top: 22px; }
     #artwork-pane h2 { font-size: 15px; }
-    .cover-field { margin: 11px 0; }
+.cover-field { margin: 12px 0; display:flex; gap:12px; align-items:center; padding:6px; border:1px solid #dbe6eb; border-radius:9px; }
+    .cover-details { min-width:0; flex:1; }
+    .cover-thumb { width:76px; height:99px; object-fit:contain; background:#f4f7f8; border-radius:7px; }
+    .cover-meta { font-size:11px; color:#70818b; margin-top:6px; }
+    .cover-thumb[hidden] { display:none; }
     .cover-field label { font-weight: 600; margin: 0 0 4px; }
     .cover-field input { width: 100%; }
     .foot { color:var(--figma-color-text-secondary, #65747c); margin-top: 14px; font-size: 11px; }
@@ -62,6 +66,27 @@
     const artworkApprove = document.getElementById("artwork-approve");
     let artworkPreviewValid = false;
     let artworkInputs = [];
+    let artworkPreviewRequestId = 0;
+    let artworkPendingSignature = null;
+    let artworkApprovedSignature = null;
+    const artworkPreviewObjectUrls = [];
+    function releaseArtworkPreviewObjectUrls() {
+      for (const url of artworkPreviewObjectUrls) URL.revokeObjectURL(url);
+      artworkPreviewObjectUrls.length = 0;
+    }
+    function artworkSelectionSignature() {
+      return artworkInputs.map((input, index) => {
+        const f = input.files && input.files[0];
+        return f ? [index, f.name, f.size, f.type, f.lastModified].join(":") : "missing:" + index;
+      }).join("|");
+    }
+    function invalidateArtworkPreview() {
+      artworkPreviewRequestId++;
+      artworkPreviewValid = false;
+      artworkPendingSignature = null;
+      artworkApprovedSignature = null;
+      artworkApprove.checked = false;
+    }
     function redraw() {
       analyze.disabled = !plan;
       audit.disabled = !plan;
@@ -71,7 +96,7 @@
       importArtworkBtn.disabled = !plan || !complete || !artworkPreviewValid || !artworkApprove.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false; artworkPreviewValid = false; artworkApprove.checked = false; artworkPane.hidden = true; artworkInputs = [];
+      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
@@ -98,10 +123,10 @@
     });
 
     function populateArtworkFields() {
+      releaseArtworkPreviewObjectUrls();
       artworkFields.textContent = "";
       artworkInputs = [];
-      artworkPreviewValid = false;
-      artworkApprove.checked = false;
+      invalidateArtworkPreview();
       const section = (plan.sections || []).find((s) => s.id === "game-library");
       if (!section || !Array.isArray(section.games) || section.games.length !== 6) return;
       section.games.forEach((game, index) => {
@@ -112,8 +137,39 @@
         const input = document.createElement("input");
         input.type = "file";
         input.accept = ".png,.jpg,.jpeg,image/png,image/jpeg";
-        input.addEventListener("change", () => { artworkPreviewValid = false; artworkApprove.checked = false; redraw(); });
-        box.append(label, input);
+        const thumbnail = document.createElement("img");
+        thumbnail.className = "cover-thumb";
+        thumbnail.hidden = true;
+        thumbnail.alt = "Предпросмотр: " + game.title;
+        const details = document.createElement("div");
+        details.className = "cover-details";
+        const metadata = document.createElement("div");
+        metadata.className = "cover-meta";
+        metadata.textContent = "Обложка ещё не выбрана";
+        let currentUrl = null;
+        input.addEventListener("change", () => {
+          invalidateArtworkPreview();
+          if (currentUrl) {
+            URL.revokeObjectURL(currentUrl);
+            const i = artworkPreviewObjectUrls.indexOf(currentUrl);
+            if (i >= 0) artworkPreviewObjectUrls.splice(i, 1);
+            currentUrl = null;
+          }
+          const file = input.files && input.files[0];
+          thumbnail.hidden = !file;
+          if (file) {
+            currentUrl = URL.createObjectURL(file);
+            artworkPreviewObjectUrls.push(currentUrl);
+            thumbnail.src = currentUrl;
+            metadata.textContent = file.name + " · " + Math.ceil(file.size / 1024) + " KiB";
+          } else {
+            thumbnail.removeAttribute("src");
+            metadata.textContent = "Обложка ещё не выбрана";
+          }
+          redraw();
+        });
+        details.append(label, input, metadata);
+        box.append(thumbnail, details);
         artworkFields.append(box);
         artworkInputs.push(input);
       });
@@ -152,11 +208,18 @@
       });
     }
     previewArtworkBtn.addEventListener("click", async () => {
-      artworkPreviewValid = false; redraw();
+      invalidateArtworkPreview(); redraw();
+      const requestId = artworkPreviewRequestId;
+      const initialSignature = artworkSelectionSignature();
       try {
         output.textContent = "Проверка шести изображений…";
         const files = await coverMetadata();
-        parent.postMessage({ pluginMessage:{ action:"preview-artwork", plan, files } }, "*");
+        if (requestId !== artworkPreviewRequestId || initialSignature !== artworkSelectionSignature()) {
+          output.textContent = "Набор файлов изменился во время проверки. Запусти Preview заново.";
+          return;
+        }
+        artworkPendingSignature = initialSignature;
+        parent.postMessage({ pluginMessage:{ action:"preview-artwork", requestId, plan, files } }, "*");
       } catch (e) { output.textContent = "Ошибка проверки: " + e.message; redraw(); }
     });
     artworkApprove.addEventListener("change", redraw);
@@ -164,12 +227,22 @@
       artworkPreviewValid = false;
       importArtworkBtn.disabled = true;
       try {
+        const originalSignature = artworkSelectionSignature();
+        if (!artworkApprovedSignature || artworkApprovedSignature !== originalSignature) {
+          throw new Error("Файлы изменились после Preview. Проверь набор заново.");
+        }
         output.textContent = "Чтение локальных изображений…";
         const meta = await coverMetadata();
+        if (originalSignature !== artworkSelectionSignature()) {
+          throw new Error("Файлы изменились во время чтения. Проверь набор заново.");
+        }
         const files = [];
         for (const item of meta) {
           const base64 = await readBase64(artworkInputs[item.index].files[0]);
           files.push({ ...item, base64 });
+        }
+        if (originalSignature !== artworkSelectionSignature()) {
+          throw new Error("Файлы изменились во время импорта. Проверь набор заново.");
         }
         output.textContent = "Передача шести файлов в Figma…";
         parent.postMessage({ pluginMessage:{ action:"import-artwork", plan, files } }, "*");
@@ -192,12 +265,15 @@
       } else if (msg.type === "result" && msg.action === "audit") {
         output.textContent = "QA AUDIT: " + msg.report.status + "\\n\\n" + JSON.stringify(msg.report, null, 2);
       } else if (msg.type === "result" && msg.action === "preview-artwork") {
+        if (msg.requestId !== artworkPreviewRequestId ||
+          !artworkPendingSignature || artworkPendingSignature !== artworkSelectionSignature()) return;
         artworkPreviewValid = true;
+        artworkApprovedSignature = artworkPendingSignature;
         output.textContent = "ПРЕДПРОСМОТР — без изменений\n\n" + JSON.stringify(msg.report, null, 2);
       } else if (msg.type === "result" && msg.action === "import-artwork") {
         output.textContent = "ИМПОРТ ЗАВЕРШЁН\n\n" + JSON.stringify(msg.report, null, 2)
           + "\n\nТеперь запусти QA Audit и проверь галерею визуально.";
-        artworkApprove.checked = false; artworkPreviewValid = false;
+        invalidateArtworkPreview();
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;

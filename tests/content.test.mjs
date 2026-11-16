@@ -98,3 +98,20 @@ test('Gallery layout preserves text and uses actual images with FIT mode', () =>
   assert.match(script, /item\.placeholder\.visible = false/);
   assert.doesNotMatch(script.slice(script.indexOf('async function importArtwork')), /\.characters\s*=/);
 });
+
+test('Artwork UI provides local thumbnails and discards stale preview replies', () => {
+  const backend = read('figma-plugin/code.js');
+  const ui = read('figma-plugin/ui.html');
+  assert.match(ui, /className = "cover-thumb"/);
+  assert.match(ui, /URL\.createObjectURL\(file\)/);
+  assert.match(ui, /URL\.revokeObjectURL/);
+  assert.match(ui, /artworkSelectionSignature/);
+  assert.match(ui, /msg\.requestId !== artworkPreviewRequestId/);
+  assert.match(backend, /requestId: message\.requestId/);
+});
+
+test('Import requires metadata matching the last approved preview', () => {
+  const ui = read('figma-plugin/ui.html');
+  assert.match(ui, /artworkApprovedSignature !== originalSignature/);
+  assert.match(ui, /invalidateArtworkPreview\(\)/);
+});

@@ -583,7 +583,7 @@ figma.ui.onmessage = async (message) => {
       figma.ui.postMessage({ type: "result", action: "audit", report });
     } else if (message.action === "preview-artwork") {
       const report = previewArtwork(plan, message.files);
-      figma.ui.postMessage({ type: "result", action: "preview-artwork", report });
+      figma.ui.postMessage({ type: "result", action: "preview-artwork", requestId: message.requestId, report });
     } else if (message.action === "import-artwork") {
       const report = await importArtwork(plan, message.files);
       figma.ui.postMessage({ type: "result", action: "import-artwork", report });
