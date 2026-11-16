@@ -462,7 +462,7 @@ function previewArtwork(plan, files) {
       pixels: f.width + "x" + f.height, sizeBytes: f.size })),
     missingCovers: willImport,
     willCompact: gallery.height > GALLERY_COMPACT_HEIGHT,
-    expectedHeightAfter: GALLERY_COMPACT_HEIGHT,
+    expectedHeightAfter: Math.min(gallery.height, GALLERY_COMPACT_HEIGHT),
     note: "Existing image fills and author text will not be replaced."
   };
 }

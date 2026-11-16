@@ -53,6 +53,15 @@ Creates editable native Figma sections for four groups of missing content:
 
 No photo assets are invented or pulled from the network. Existing design photos stay intact. Cover art and advanced interactions are separate follow-up tasks.
 
+## Current checkpoint: desktop Figma (2026-11-16)
+
+- Four restored sections: structural **PASS** (`QA Audit` status PASS, 0 errors/warnings).
+- Six game covers: structural **PASS**, visual **PASS with minor spacing notes**.
+- Optional **desktop-only** gallery refinement in the plugin: separate preview and explicit confirmation, then re-run QA Audit and review a fresh export. Nothing runs automatically.
+- **Mobile version deferred** at the user's request. Do not create or modify mobile artboards, responsive views, or mobile Tilda blocks at this stage.
+- Next desktop-only tasks after gallery refinement: check the full landing page transitions, navigation/prototype interactions, and desktop Tilda fidelity.
+- Third-party game-cover publication rights remain unverified. Do not treat a successful visual review as publication clearance.
+
 ## Workflow policy
 
 The main branch is stable. Work on a feature branch, run `node --test`, visually verify in **Development**, and merge to main only after QA. The local Git checkout and GitHub `origin` are the synchronization boundary.

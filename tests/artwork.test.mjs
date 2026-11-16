@@ -165,6 +165,8 @@ test("desktop-only compaction preserves six covers and all authored game text",a
   const repeated=await api.compactDesktopGallery(plan);
   assert.equal(repeated.changed,false);
   assert.equal(main.height,24483);
+  assert.equal(api.previewArtwork(plan,files).expectedHeightAfter,900);
+  assert.equal(api.previewArtwork(plan,files).willCompact,false);
   const repeatImport=await api.importArtwork(plan,files);
   assert.equal(repeatImport.changed,false);
   assert.equal(main.height,24483);
