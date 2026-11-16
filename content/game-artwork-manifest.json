@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "awaiting-approved-images",
   "target": "Nintendo 3DS — Development",
   "section": "RESTORE | game-library",
@@ -11,7 +11,9 @@
       "title": "Super Mario 3D Land (2011)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/SUPER-MARIO-3D-LAND-274908.html",
+      "referenceNote": "2011 original game presentation"
     },
     {
       "key": "mario-kart-7",
@@ -19,7 +21,9 @@
       "title": "Mario Kart 7 (2011)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Mario-Kart-7-274402.html",
+      "referenceNote": "2011 original game presentation"
     },
     {
       "key": "animal-crossing-new-leaf",
@@ -27,7 +31,9 @@
       "title": "Animal Crossing: New Leaf (2012/2013)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Animal-Crossing-New-Leaf-Welcome-amiibo-273841.html",
+      "referenceNote": "2013 original New Leaf cartridge art preferred; beware 2016 Welcome amiibo reissue"
     },
     {
       "key": "pokemon-xy",
@@ -35,7 +41,9 @@
       "title": "Pokémon X и Pokémon Y (2013)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/eu/media/downloads/games_8/3ds_pokemonxandy_1/PokemonXandY_Brochure_nlBE.pdf",
+      "referenceNote": "Combined Pokémon X and Pokémon Y presentation from Nintendo"
     },
     {
       "key": "zelda-a-link-between-worlds",
@@ -43,7 +51,9 @@
       "title": "The Legend of Zelda: A Link Between Worlds (2013)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/The-Legend-of-Zelda-A-Link-Between-Worlds-765381.html",
+      "referenceNote": "2013 original game presentation"
     },
     {
       "key": "fire-emblem-awakening",
@@ -51,7 +61,10 @@
       "title": "Fire Emblem: Awakening (2012/2013)",
       "localPath": null,
       "sourceUrl": null,
-      "attribution": null
+      "attribution": null,
+      "referencePage": "https://www.nintendo.com/en-gb/Games/Nintendo-3DS-games/Fire-Emblem-Awakening-725039.html",
+      "referenceNote": "2013 European release game presentation"
     }
-  ]
+  ],
+  "guidance": "Official product pages are reference sources only, NOT proof of a license to reproduce artwork. sourceUrl, attribution, and localPath intentionally remain null until actual artwork has been selected and authorized."
 }
