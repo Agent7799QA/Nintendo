@@ -29,7 +29,7 @@ Goal: remove unnecessary vertical empty space in the six game cards **without ch
 - Acceptance: QA Audit PASS, pendingGameIllustrations 0, warnings/errors 0, all 8 joins 0px; export new screenshot and inspect.
 - If result looks worse than the accepted 1080px variant, use Figma Undo.
 
-**Status:** v0.5 is in the feature branch; real-editor visual QA not yet performed.
+**Status 2026-11-16:** Real Figma Development apply completed: six cards changed, gallery 900px, main frame 24483px, shifted −180px. Subsequent **QA Audit: PASS**, no warnings/errors, 8/8 zero-gap section joins, 0 pending illustrations. **New PNG export still needed for final D1 visual acceptance.**
 
 ## D2 — full desktop page review
 
