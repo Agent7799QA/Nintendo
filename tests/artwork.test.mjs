@@ -111,7 +111,7 @@ test("original document without Development-only signatures is rejected",()=>{
 
 test("too-long author text refuses import before modifying any original card",async()=>{
   const {main,gal,api}=setup();
-  const extended=structuredClone(plan);
+  const extended=JSON.parse(JSON.stringify(plan));
   const g=extended.sections.find(s=>s.id==="game-library").games[5];
   g.description="Длинное описание. ".repeat(100);
   const card=gal.children.find(c=>c.name.startsWith("Game 6 "));
