@@ -20,6 +20,8 @@
     #artwork-pane h2 { font-size: 15px; }
     #desktop-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
     #desktop-pane h2 { font-size:15px; }
+    #header-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
+    #header-pane h2 { font-size:15px; }
 .cover-field { margin: 12px 0; display:flex; gap:12px; align-items:center; padding:6px; border:1px solid #dbe6eb; border-radius:9px; }
     .cover-details { min-width:0; flex:1; }
     .cover-thumb { width:76px; height:99px; object-fit:contain; background:#f4f7f8; border-radius:7px; }
@@ -57,6 +59,13 @@
     <label><input type="checkbox" id="desktop-approve"> Подтверждаю изменение только десктопной галереи в Development.</label>
     <div class="row"><button id="apply-desktop" class="primary" disabled>Уплотнить десктопную галерею</button></div>
   </section>
+  <section id="header-pane" hidden>
+    <h2>Шапка · якорное меню (десктоп)</h2>
+    <p>Шесть ссылок со стилем лендинга. Каждая ведёт к своему разделу через Prototype → Scroll to. Ни один существующий элемент первого экрана не сдвигается.</p>
+    <div class="row"><button id="preview-header" disabled>Предпросмотр 6 якорей · без изменений</button></div>
+    <label><input type="checkbox" id="header-approve"> Подтверждаю добавление меню только в Nintendo 3DS — Development.</label>
+    <div class="row"><button id="apply-header" class="primary" disabled>Добавить меню с якорными переходами</button></div>
+  </section>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
   <script>
@@ -77,6 +86,19 @@
     const desktopPreviewBtn = document.getElementById("preview-desktop");
     const desktopApplyBtn = document.getElementById("apply-desktop");
     const desktopApprove = document.getElementById("desktop-approve");
+    const headerPane = document.getElementById("header-pane");
+    const headerPreviewBtn = document.getElementById("preview-header");
+    const headerApplyBtn = document.getElementById("apply-header");
+    const headerApprove = document.getElementById("header-approve");
+    let headerRequestId = 0;
+    let headerPreviewReady = false;
+    let headerPreviewWillChange = false;
+    function invalidateHeaderPreview() {
+      headerRequestId++;
+      headerPreviewReady = false;
+      headerPreviewWillChange = false;
+      headerApprove.checked = false;
+    }
     let desktopPreviewRequestId = 0;
     let desktopPreviewReady = false;
     let desktopPreviewWillChange = false;
@@ -119,9 +141,12 @@
       desktopPreviewBtn.disabled = !plan;
       desktopApplyBtn.disabled = !plan || !desktopPreviewReady ||
         !desktopPreviewWillChange || !desktopApprove.checked;
+      headerPreviewBtn.disabled = !plan;
+      headerApplyBtn.disabled = !plan || !headerPreviewReady ||
+        !headerPreviewWillChange || !headerApprove.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; artworkInputs = [];
+      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); invalidateHeaderPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; headerPane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
@@ -200,6 +225,7 @@
       });
       artworkPane.hidden = false;
       desktopPane.hidden = false;
+      headerPane.hidden = false;
     }
     function readDimensions(file) {
       return new Promise((resolve, reject) => {
@@ -289,12 +315,28 @@
       output.textContent = "Уплотнение десктопной галереи...";
       parent.postMessage({ pluginMessage:{ action:"apply-desktop-gallery", plan } }, "*");
     });
+    headerPreviewBtn.addEventListener("click", () => {
+      invalidateHeaderPreview();
+      headerPreviewBtn.disabled = true;
+      output.textContent = "Проверка целей и расположения меню — без изменений...";
+      parent.postMessage({ pluginMessage:{
+        action: "preview-header-nav", requestId: headerRequestId, plan } }, "*");
+    });
+    headerApprove.addEventListener("change", redraw);
+    headerApplyBtn.addEventListener("click", () => {
+      if (!headerPreviewReady || !headerPreviewWillChange || !headerApprove.checked) return;
+      headerPreviewReady = false;
+      headerApplyBtn.disabled = true;
+      output.textContent = "Добавление шести кликабельных якорей...";
+      parent.postMessage({ pluginMessage:{ action: "apply-header-nav", plan } }, "*");
+    });
     window.onmessage = (event) => {
       const msg = event.data && event.data.pluginMessage;
       if (!msg) return;
       if (msg.type === "error") {
         output.textContent = "ОШИБКА: " + msg.message;
         validAnalysis = false;
+        invalidateHeaderPreview();
       } else if (msg.type === "result" && msg.action === "analyze") {
         const r = msg.report;
         validAnalysis = r.errors.length === 0;
@@ -326,6 +368,17 @@
         output.textContent = "ДЕСКТОП: ПРИМЕНЕНО\n\n" +
           JSON.stringify(msg.report, null, 2) +
           "\n\nЗапусти QA Audit и экспортируй обновлённую галерею.";
+      } else if (msg.type === "result" && msg.action === "preview-header-nav") {
+        if (msg.requestId !== headerRequestId) return;
+        headerPreviewReady = true;
+        headerPreviewWillChange = msg.report.willChange;
+        output.textContent = "HEADER: ПРЕДПРОСМОТР — без изменений\n\n" +
+          JSON.stringify(msg.report, null, 2);
+      } else if (msg.type === "result" && msg.action === "apply-header-nav") {
+        invalidateHeaderPreview();
+        output.textContent = "HEADER: МЕНЮ СОЗДАНО\n\n" +
+          JSON.stringify(msg.report, null, 2) +
+          "\n\nПроверь переходы в режиме Prototype и сделай скриншот шапки.";
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;

@@ -652,6 +652,168 @@ async function compactDesktopGallery(plan) {
   };
 }
 
+
+/* Header navigation v0.6 — six anchor links inside existing desktop intro. */
+const HEADER_NAV_NAME = "NAV | desktop-header";
+const HEADER_NAV_LINKS = [
+  { label: "что за консоль?", slug: "console", frameName: "что за консоль" },
+  { label: "история", slug: "history", frameName: "история 1" },
+  { label: "техническое составляющее", slug: "technical", frameName: "тех строение" },
+  { label: "Программные обеспечения", slug: "software", frameName: "ПО", parentName: "Group 15" },
+  { label: "Онлайн сервисы", slug: "online", frameName: "Group 11" },
+  { label: "наследие", slug: "legacy", frameName: "Наследие и влияние — интегрированная секция" },
+];
+
+function resolveHeaderNavigation(plan) {
+  assertSafeTarget(plan);
+  const main = findMain();
+  assertDevelopmentSignature(main);
+  const hero = main.children.filter((n) => n.type === "FRAME" && n.name === "интро");
+  if (hero.length !== 1 || Math.abs(hero[0].width - 1920) > 1 ||
+      Math.abs(hero[0].y) > 1 || hero[0].height < 900) {
+    throw new Error("Expected one original 1920px intro frame at the top of Development.");
+  }
+  const targetLinks = HEADER_NAV_LINKS.map((def) => {
+    let parent = main;
+    if (def.parentName) {
+      const parents = main.children.filter((n) => n.name === def.parentName && "children" in n);
+      if (parents.length !== 1) throw new Error("Header target container is missing or ambiguous: " + def.parentName);
+      parent = parents[0];
+    }
+    const matches = parent.children.filter((n) => n.name === def.frameName && n.type === "FRAME");
+    if (matches.length !== 1) throw new Error("Header target is missing or ambiguous: " + def.frameName);
+    return { ...def, target: matches[0] };
+  });
+  const navNodes = hero[0].children.filter((n) => n.name === HEADER_NAV_NAME);
+  if (navNodes.length > 1) throw new Error("Multiple desktop navigation frames already exist.");
+  return { main, hero: hero[0], targetLinks, nav: navNodes[0] || null };
+}
+
+function verifyHeaderNavigation(nav, links) {
+  if (nav.type !== "FRAME" || Math.abs(nav.width - 1680) > 1 ||
+      Math.abs(nav.height - 84) > 1 || Math.abs(nav.x - 120) > 1 ||
+      Math.abs(nav.y - 34) > 1) throw new Error("Existing header menu geometry was modified.");
+  const items = nav.children.filter((n) => n.name.startsWith("NAV | link | "));
+  if (items.length !== 6 || nav.children.length !== 7)
+    throw new Error("Existing header menu is incomplete or was edited.");
+  for (const link of links) {
+    const button = items.find((n) => n.name === "NAV | link | " + link.slug);
+    if (!button || button.type !== "FRAME" || button.children.length !== 1 ||
+        button.children[0].type !== "TEXT" ||
+        button.children[0].characters !== link.label) {
+      throw new Error("Existing header link is incomplete: " + link.label);
+    }
+    const reactions = button.reactions || [];
+    const match = reactions.some((r) => r.trigger && r.trigger.type === "ON_CLICK" &&
+      (r.actions || (r.action ? [r.action] : [])).some((a) =>
+        a.type === "NODE" && a.navigation === "SCROLL_TO" && a.destinationId === link.target.id));
+    if (!match) throw new Error("Existing header link has an incorrect Scroll to action: " + link.label);
+  }
+  return true;
+}
+
+function previewHeaderNavigation(plan) {
+  const { hero, targetLinks, nav } = resolveHeaderNavigation(plan);
+  if (nav) verifyHeaderNavigation(nav, targetLinks);
+  return {
+    readOnly: true, willChange: !nav, heroId: hero.id,
+    menu: { x: 120, y: 34, width: 1680, height: 84 },
+    navigation: "SCROLL_TO", count: targetLinks.length,
+    links: targetLinks.map((link) => ({
+      label: link.label, anchor: "#" + link.slug,
+      frameName: link.frameName, nodeId: link.target.id
+    })),
+    note: "Prototype Scroll to actions are checked structurally; click-test the prototype after apply."
+  };
+}
+
+async function applyHeaderNavigation(plan) {
+  const before = previewHeaderNavigation(plan);
+  if (!before.willChange) return {
+    changed: false, heroId: before.heroId, count: 6, links: before.links
+  };
+  const { hero, targetLinks } = resolveHeaderNavigation(plan);
+  await prepareFonts();
+  // Appended last to intro: menu is above existing artwork, but does not move or edit any existing nodes.
+  const nav = figma.createFrame();
+  hero.appendChild(nav);
+  try {
+    nav.name = HEADER_NAV_NAME;
+    nav.resize(1680, 84);
+    nav.x = 120; nav.y = 34;
+    nav.cornerRadius = 19;
+    nav.clipsContent = false;
+    nav.fills = [{ type: "SOLID", color: RGB.white, opacity: 0.94 }];
+    nav.strokes = [{ type: "SOLID", color: RGB.line, opacity: 0.85 }];
+    nav.strokeWeight = 1;
+    nav.effects = [{
+      type: "DROP_SHADOW", color: { r: 0.05, g: 0.13, b: 0.17, a: 0.10 },
+      offset: { x: 0, y: 8 }, radius: 22, visible: true, blendMode: "NORMAL"
+    }];
+    const items = [];
+    for (const link of targetLinks) {
+      const button = figma.createFrame();
+      nav.appendChild(button);
+      button.name = "NAV | link | " + link.slug;
+      button.clipsContent = false;
+      button.fills = [{ type: "SOLID", color: RGB.white, opacity: 0.001 }];
+      const label = figma.createText();
+      button.appendChild(label);
+      label.name = "Link text | " + link.slug;
+      label.fontName = { family: "Inter", style: "Regular" };
+      label.fontSize = 18;
+      label.fills = [{ type: "SOLID", color: RGB.dark }];
+      label.characters = link.label;
+      label.textAutoResize = "WIDTH_AND_HEIGHT";
+      const width = Math.ceil(label.width) + 24;
+      button.resize(width, 48);
+      label.x = 12;
+      label.y = (48 - label.height) / 2;
+      await button.setReactionsAsync([{
+        trigger: { type: "ON_CLICK" },
+        actions: [{
+          type: "NODE", destinationId: link.target.id,
+          navigation: "SCROLL_TO", transition: null
+        }]
+      }]);
+      items.push({ button, width });
+    }
+    const totalWidth = items.reduce((sum, item) => sum + item.width, 0);
+    const usable = 1680 - 2 * 27;
+    if (totalWidth > usable - 5 * 12)
+      throw new Error("Header navigation does not fit one line at Inter 18px.");
+    const gap = (usable - totalWidth) / 5;
+    let x = 27;
+    for (const item of items) {
+      item.button.x = x;
+      item.button.y = 18;
+      x += item.width + gap;
+    }
+    // Small accent mirrors the cyan markers in the accepted page sections.
+    const accent = figma.createRectangle();
+    nav.appendChild(accent);
+    accent.name = "NAV | aqua accent";
+    accent.resize(108, 4);
+    accent.x = 31;
+    accent.y = 0;
+    accent.cornerRadius = 2;
+    accent.fills = [{ type: "SOLID", color: RGB.aqua }];
+    verifyHeaderNavigation(nav, targetLinks);
+    return {
+      changed: true, heroId: hero.id, menuId: nav.id,
+      count: items.length, navigation: "SCROLL_TO",
+      preservedHeroChildren: true,
+      links: targetLinks.map((link) => ({
+        label: link.label, anchor: "#" + link.slug,
+        targetId: link.target.id, targetFrame: link.frameName
+      }))
+    };
+  } catch (error) {
+    nav.remove(); // rollback this new nav subtree; original intro remains untouched
+    throw error;
+  }
+}
+
 figma.ui.onmessage = async (message) => {
   try {
     const plan = message.plan;
@@ -674,6 +836,13 @@ figma.ui.onmessage = async (message) => {
     } else if (message.action === "apply-desktop-gallery") {
       const report = await compactDesktopGallery(plan);
       figma.ui.postMessage({ type: "result", action: "apply-desktop-gallery", report });
+    } else if (message.action === "preview-header-nav") {
+      const report = previewHeaderNavigation(plan);
+      figma.ui.postMessage({ type: "result", action: "preview-header-nav",
+        requestId: message.requestId, report });
+    } else if (message.action === "apply-header-nav") {
+      const report = await applyHeaderNavigation(plan);
+      figma.ui.postMessage({ type: "result", action: "apply-header-nav", report });
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });
