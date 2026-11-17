@@ -823,6 +823,207 @@ async function applyHeaderNavigation(plan) {
   }
 }
 
+
+/* v0.7 — lossless visual content transfer via Figma's native cross-file copy.
+ * This script NEVER reads or writes the designer's original; the user copies
+ * Group 11 and pastes it into the Development file with the temporary name.
+ */
+const GROUP11_IMPORT_NAME = "IMPORT | Group 11";
+const GROUP11_SOURCE_HEIGHT = 4364;
+const GROUP11_SOURCE_CHILDREN = [
+  "Desktop - 15", "Desktop - 16", "Desktop - 17", "Desktop - 18"
+];
+
+function validateGroup11Copy(node) {
+  if (!node || !["GROUP", "FRAME"].includes(node.type) ||
+      Math.abs(node.width - 1920) > 2 ||
+      Math.abs(node.height - GROUP11_SOURCE_HEIGHT) > 3)
+    throw new Error("Imported Group 11 must be the 1920×4364 designer block (GROUP/FRAME).");
+  if (!("children" in node) || node.children.length !== 4)
+    throw new Error("Imported Group 11 must have four direct Desktop frames.");
+  for (const name of GROUP11_SOURCE_CHILDREN) {
+    const matching = node.children.filter(n => n.name === name && n.type === "FRAME");
+    if (matching.length !== 1)
+      throw new Error("Imported Group 11 is missing original frame: " + name);
+  }
+  const intro = node.children.find(n => n.name === "Desktop - 15");
+  const image = node.children.find(n => n.name === "Desktop - 16");
+  if (!intro.children.some(n => n.type === "TEXT" && n.characters === "Онлайн-сервисы и сетевые функции") ||
+      !image.children.some(n => n.type === "INSTANCE" && n.name === "onlik"))
+    throw new Error("Imported Group 11 lacks original intro title or image/component instance.");
+}
+
+function group11MenuRoute(main, destinationId) {
+  const hero = main.children.filter(n => n.name === "интро" && n.type === "FRAME");
+  if (hero.length !== 1) throw new Error("Unable to locate original intro.");
+  const menu = hero[0].children.filter(n => n.name === HEADER_NAV_NAME);
+  if (!menu.length) return null;
+  if (menu.length !== 1) throw new Error("Duplicate header navigation frames.");
+  const buttons = menu[0].children.filter(n => n.name === "NAV | link | online");
+  if (buttons.length !== 1 || typeof buttons[0].setReactionsAsync !== "function")
+    throw new Error("Header online-services link is missing or cannot be updated.");
+  const button = buttons[0];
+  const original = button.reactions || [];
+  const routes = [];
+  for (const r of original) {
+    if (!r.trigger || r.trigger.type !== "ON_CLICK") continue;
+    for (const a of r.actions || (r.action ? [r.action] : [])) {
+      if (a.type === "NODE" && a.navigation === "SCROLL_TO")
+        routes.push(a.destinationId);
+    }
+  }
+  if (routes.length !== 1 || routes[0] !== destinationId)
+    throw new Error("The existing Online services menu route no longer points to Group 11. Refusing automatic replacement.");
+  const updated = original.map(r => ({
+    ...r,
+    actions: (r.actions || (r.action ? [r.action] : [])).map(a =>
+      a.type === "NODE" && a.navigation === "SCROLL_TO" &&
+      a.destinationId === destinationId ? { ...a, destinationId: "__NEW_GROUP__" } : a)
+  }));
+  return { button, original, updated };
+}
+
+function inspectGroup11Transfer(plan) {
+  assertSafeTarget(plan);
+  const main = findMain();
+  assertDevelopmentSignature(main);
+  const existing = main.children.filter(n => n.name === "Group 11");
+  if (existing.length !== 1)
+    throw new Error("Expected exactly one existing Group 11 inside Frame 1; found " + existing.length +
+      ". Rename the pasted designer copy to IMPORT | Group 11.");
+  const old = existing[0];
+  const sources = [
+    ...figma.currentPage.children.filter(n => n.name === GROUP11_IMPORT_NAME),
+    ...main.children.filter(n => n.name === GROUP11_IMPORT_NAME),
+  ];
+  if (sources.length > 1) throw new Error("Found multiple imported Group 11 candidates.");
+  const source = sources[0] || null;
+  const gallery = main.children.filter(n => n.name === "RESTORE | game-library");
+  const closure = main.children.filter(n => n.name === "RESTORE | online-service-closure");
+  if (gallery.length !== 1 || closure.length !== 1 ||
+      Math.abs(gallery[0].height - 900) > 1 ||
+      Math.abs(gallery[0].y + gallery[0].height - old.y) > 3 ||
+      Math.abs(old.y + old.height - closure[0].y) > 3)
+    throw new Error("Development has unexpected gallery / Group 11 / closure joins; no replacement permitted.");
+  const already = !source && Math.abs(old.height - GROUP11_SOURCE_HEIGHT) <= 3;
+  if (already) validateGroup11Copy(old);
+  if (!source && !already)
+    throw new Error("Designer copy not found. Paste Group 11 from original onto Development canvas and rename it IMPORT | Group 11.");
+  if (source) {
+    if (source.parent !== figma.currentPage && source.parent !== main)
+      throw new Error("Imported copy must be directly on the page or inside Frame 1, not nested in another frame.");
+    validateGroup11Copy(source);
+    if (old.height >= GROUP11_SOURCE_HEIGHT - 3)
+      throw new Error("Development Group 11 already has designer dimensions; refusing to overwrite.");
+    if (source.id === old.id) throw new Error("Source and destination have identical IDs.");
+  }
+  const nav = group11MenuRoute(main, old.id);
+  const delta = source ? source.height - old.height : 0;
+  if (source && (delta < 0 || delta > 4000))
+    throw new Error("Unexpected Group 11 size delta: " + delta);
+  return { main, old, source, nav, delta, closure: closure[0], already };
+}
+
+function previewGroup11Transfer(plan) {
+  const t = inspectGroup11Transfer(plan);
+  const { main, old, source, nav, delta, already } = t;
+  return {
+    readOnly: true, willChange: !already,
+    originalFileUntouched: true, targetFile: "Nintendo 3DS — Development",
+    existingNodeId: old.id,
+    importedNodeId: source ? source.id : null,
+    sourceType: source ? source.type : old.type,
+    currentGroupHeight: old.height,
+    importedGroupHeight: source ? source.height : old.height,
+    heightChange: delta,
+    currentPageHeight: main.height,
+    expectedPageHeight: main.height + delta,
+    preserved: ["native designer layers and images", "restored gallery", "online closure", "other sections"],
+    menuAnchorUpdate: !!nav,
+    subframes: GROUP11_SOURCE_CHILDREN,
+    note: "Apply moves the designer copy into Frame 1, replaces old Group 11 and retargets the online header link."
+  };
+}
+
+async function applyGroup11Transfer(plan) {
+  const t = inspectGroup11Transfer(plan);
+  const { main, old, source, nav, delta, already } = t;
+  if (already) return {
+    changed: false, groupId: old.id,
+    groupHeight: old.height, pageHeight: main.height, shiftedBy: 0
+  };
+  const originalPageHeight = main.height;
+  const originalOldName = old.name;
+  const originalOldVisible = old.visible;
+  const oldParentIndex = main.children.indexOf(old);
+  const sourceParent = source.parent;
+  const sourceParentIndex = sourceParent.children.indexOf(source);
+  const sourceX = source.x, sourceY = source.y, sourceName = source.name;
+  const end = old.y + old.height;
+  const following = main.children.filter(n => n !== old && n !== source && n.y >= end - 0.1);
+  const positions = following.map(n => ({ node: n, y: n.y }));
+  let inserted = false;
+  let routed = false;
+  try {
+    main.insertChild(oldParentIndex, source);
+    inserted = true;
+    source.name = "Group 11";
+    source.x = old.x;
+    source.y = old.y;
+    if (Math.abs(source.height - GROUP11_SOURCE_HEIGHT) > 3)
+      throw new Error("Source Group 11 geometry changed after moving.");
+    old.name = "BACKUP | Group 11 before designer transfer";
+    old.visible = false;
+    for (const { node, y } of positions) node.y = y + delta;
+    main.resize(main.width, originalPageHeight + delta);
+    if (nav) {
+      const reactions = nav.updated.map(r => ({
+        ...r,
+        actions: r.actions.map(a =>
+          a.destinationId === "__NEW_GROUP__" ? { ...a, destinationId: source.id } : a)
+      }));
+      await nav.button.setReactionsAsync(reactions);
+      routed = true;
+    }
+    const report = audit(plan);
+    if (report.status !== "PASS")
+      throw new Error("Group 11 sync would fail structural QA: " +
+        [...report.errors, ...report.warnings].join("; "));
+    old.remove(); // The final operation: Undo can restore the old group if necessary.
+    return {
+      changed: true, oldNodeId: old.id, newNodeId: source.id,
+      currentGroupHeight: source.height, pageHeight: main.height,
+      shiftedBy: delta, nextSectionY: t.closure.y,
+      menuAnchorUpdated: routed, preservedDesignerChildren: GROUP11_SOURCE_CHILDREN,
+      qaStatus: report.status, qaWarnings: report.warnings.length
+    };
+  } catch (error) {
+    const failures = [];
+    if (routed && nav) {
+      try { await nav.button.setReactionsAsync(nav.original); }
+      catch (e) { failures.push("menu: " + String(e.message || e)); }
+    }
+    try { main.resize(main.width, originalPageHeight); }
+    catch (e) { failures.push("main: " + String(e.message || e)); }
+    for (const { node, y } of positions) {
+      try { node.y = y; }
+      catch (e) { failures.push("section: " + String(e.message || e)); }
+    }
+    try { old.name = originalOldName; old.visible = originalOldVisible; }
+    catch (e) { failures.push("backup: " + String(e.message || e)); }
+    if (inserted) {
+      try {
+        sourceParent.insertChild(sourceParentIndex, source);
+        source.name = sourceName;
+        source.x = sourceX; source.y = sourceY;
+      } catch (e) { failures.push("source: " + String(e.message || e)); }
+    }
+    if (failures.length) throw new Error("Group 11 sync failed (" + String(error.message || error) +
+      "); rollback incomplete (" + failures.join("; ") + "). Use Figma Undo.");
+    throw error;
+  }
+}
+
 figma.ui.onmessage = async (message) => {
   try {
     const plan = message.plan;
@@ -852,6 +1053,13 @@ figma.ui.onmessage = async (message) => {
     } else if (message.action === "apply-header-nav") {
       const report = await applyHeaderNavigation(plan);
       figma.ui.postMessage({ type: "result", action: "apply-header-nav", report });
+    } else if (message.action === "preview-group11-transfer") {
+      const report = previewGroup11Transfer(plan);
+      figma.ui.postMessage({ type: "result", action: "preview-group11-transfer",
+        requestId: message.requestId, report });
+    } else if (message.action === "apply-group11-transfer") {
+      const report = await applyGroup11Transfer(plan);
+      figma.ui.postMessage({ type: "result", action: "apply-group11-transfer", report });
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });

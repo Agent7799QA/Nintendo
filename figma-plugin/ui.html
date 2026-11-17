@@ -22,6 +22,8 @@
     #desktop-pane h2 { font-size:15px; }
     #header-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
     #header-pane h2 { font-size:15px; }
+    #group11-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
+    #group11-pane h2 { font-size:15px; }
 .cover-field { margin: 12px 0; display:flex; gap:12px; align-items:center; padding:6px; border:1px solid #dbe6eb; border-radius:9px; }
     .cover-details { min-width:0; flex:1; }
     .cover-thumb { width:76px; height:99px; object-fit:contain; background:#f4f7f8; border-radius:7px; }
@@ -66,6 +68,13 @@
     <label><input type="checkbox" id="header-approve"> Подтверждаю добавление меню только в Nintendo 3DS — Development.</label>
     <div class="row"><button id="apply-header" class="primary" disabled>Добавить меню с якорными переходами</button></div>
   </section>
+  <section id="group11-pane" hidden>
+    <h2>Group 11 · перенос изменений дизайнера</h2>
+    <p>Скопируй весь Group 11 из исходного Figma в Development. Вставленную копию переименуй в <code>IMPORT | Group 11</code>. Старый Group 11 не трогай. Плагин проверит размеры, 4 экрана и маршрут меню.</p>
+    <div class="row"><button id="preview-group11" disabled>Проверить копию Group 11 · без изменений</button></div>
+    <label><input type="checkbox" id="group11-approve"> Подтверждаю перенос именно дизайнерской копии Group 11, замену старого блока и сдвиг следующих секций только в Development.</label>
+    <div class="row"><button id="apply-group11" class="primary" disabled>Перенести Group 11 в лендинг</button></div>
+  </section>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
   <script>
@@ -90,6 +99,19 @@
     const headerPreviewBtn = document.getElementById("preview-header");
     const headerApplyBtn = document.getElementById("apply-header");
     const headerApprove = document.getElementById("header-approve");
+    const group11Pane = document.getElementById("group11-pane");
+    const group11PreviewBtn = document.getElementById("preview-group11");
+    const group11ApplyBtn = document.getElementById("apply-group11");
+    const group11Approve = document.getElementById("group11-approve");
+    let group11RequestId = 0;
+    let group11PreviewReady = false;
+    let group11PreviewWillChange = false;
+    function invalidateGroup11Preview() {
+      group11RequestId++;
+      group11PreviewReady = false;
+      group11PreviewWillChange = false;
+      group11Approve.checked = false;
+    }
     let headerRequestId = 0;
     let headerPreviewReady = false;
     let headerPreviewWillChange = false;
@@ -144,9 +166,12 @@
       headerPreviewBtn.disabled = !plan;
       headerApplyBtn.disabled = !plan || !headerPreviewReady ||
         !headerPreviewWillChange || !headerApprove.checked;
+      group11PreviewBtn.disabled = !plan;
+      group11ApplyBtn.disabled = !plan || !group11PreviewReady ||
+        !group11PreviewWillChange || !group11Approve.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); invalidateHeaderPreview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; headerPane.hidden = true; artworkInputs = [];
+      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); invalidateHeaderPreview(); invalidateGroup11Preview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; headerPane.hidden = true; group11Pane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
@@ -226,6 +251,7 @@
       artworkPane.hidden = false;
       desktopPane.hidden = false;
       headerPane.hidden = false;
+      group11Pane.hidden = false;
     }
     function readDimensions(file) {
       return new Promise((resolve, reject) => {
@@ -330,6 +356,21 @@
       output.textContent = "Добавление шести кликабельных якорей...";
       parent.postMessage({ pluginMessage:{ action: "apply-header-nav", plan } }, "*");
     });
+    group11PreviewBtn.addEventListener("click", () => {
+      invalidateGroup11Preview();
+      group11PreviewBtn.disabled = true;
+      output.textContent = "Сравнение старого и скопированного Group 11 без изменений...";
+      parent.postMessage({ pluginMessage: {
+        action: "preview-group11-transfer", requestId: group11RequestId, plan } }, "*");
+    });
+    group11Approve.addEventListener("change", redraw);
+    group11ApplyBtn.addEventListener("click", () => {
+      if (!group11PreviewReady || !group11PreviewWillChange || !group11Approve.checked) return;
+      group11PreviewReady = false;
+      group11ApplyBtn.disabled = true;
+      output.textContent = "Перенос Group 11 и обновление перехода меню...";
+      parent.postMessage({ pluginMessage: { action: "apply-group11-transfer", plan } }, "*");
+    });
     window.onmessage = (event) => {
       const msg = event.data && event.data.pluginMessage;
       if (!msg) return;
@@ -337,6 +378,7 @@
         output.textContent = "ОШИБКА: " + msg.message;
         validAnalysis = false;
         invalidateHeaderPreview();
+        invalidateGroup11Preview();
       } else if (msg.type === "result" && msg.action === "analyze") {
         const r = msg.report;
         validAnalysis = r.errors.length === 0;
@@ -379,6 +421,18 @@
         output.textContent = "HEADER: МЕНЮ СОЗДАНО\n\n" +
           JSON.stringify(msg.report, null, 2) +
           "\n\nПроверь переходы в режиме Prototype и сделай скриншот шапки.";
+      } else if (msg.type === "result" && msg.action === "preview-group11-transfer") {
+        if (msg.requestId !== group11RequestId) return;
+        group11PreviewReady = true;
+        group11PreviewWillChange = msg.report.willChange;
+        output.textContent = "GROUP 11: ПРЕДПРОСМОТР — без изменений\n\n" +
+          JSON.stringify(msg.report, null, 2);
+      } else if (msg.type === "result" && msg.action === "apply-group11-transfer") {
+        invalidateGroup11Preview();
+        invalidateHeaderPreview();
+        output.textContent = "GROUP 11: ПЕРЕНОС ЗАВЕРШЁН\n\n" +
+          JSON.stringify(msg.report, null, 2) +
+          "\n\nПроверь QA Audit, скриншот и якорь «Онлайн сервисы».";
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;
