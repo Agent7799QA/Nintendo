@@ -57,7 +57,7 @@ function setup(options={}){
     add(main,make("FRAME","история 1",1920,2048,2081)),
     add(main,make("FRAME","тех строение",1920,975,8072)),
     null,
-    add(main,make("FRAME","Group 11",1920,2848,17750)),
+    add(main,make(options.group11Type || "FRAME","Group 11",1920,2848,17750)),
     add(main,make("FRAME","Наследие и влияние — интегрированная секция",1920,3200,21283))
   ];
   add(main,make("FRAME","Как работает 3D — процессная инфографика",1920,1080,11262));
@@ -174,6 +174,32 @@ test("incorrect existing Scroll to route cannot be silently overwritten",async()
   assert.throws(()=>api.previewHeaderNavigation(plan),/incorrect Scroll to/);
   await assert.rejects(()=>api.applyHeaderNavigation(plan),/incorrect Scroll to/);
   assert.equal(hero.children.filter(x=>x.name==="NAV | desktop-header").length,1);
+});
+
+test("online services destination supports actual GROUP node named Group 11",async()=>{
+  const {api,hero,targets}=setup({group11Type:"GROUP"});
+  const before=hero.children.length;
+  const preview=api.previewHeaderNavigation(plan);
+  assert.equal(preview.links[4].frameName,"Group 11");
+  assert.equal(preview.links[4].nodeType,"GROUP");
+  assert.equal(preview.links[4].nodeId,targets[4].id);
+  assert.equal(hero.children.length,before);
+  const applied=await api.applyHeaderNavigation(plan);
+  assert.equal(applied.changed,true);
+  assert.equal(applied.count,6);
+  const nav=hero.children.find(n=>n.name==="NAV | desktop-header");
+  const online=nav.children.find(n=>n.name==="NAV | link | online");
+  assert.equal(online.reactions[0].actions[0].navigation,"SCROLL_TO");
+  assert.equal(online.reactions[0].actions[0].destinationId,targets[4].id);
+  assert.equal(api.previewHeaderNavigation(plan).willChange,false);
+});
+
+test("unsupported online target node type is rejected with exact diagnostics",async()=>{
+  const {api,hero}=setup({group11Type:"TEXT"});
+  const before=hero.children.length;
+  assert.throws(()=>api.previewHeaderNavigation(plan),/unsupported type: Group 11 \(TEXT\)/);
+  await assert.rejects(()=>api.applyHeaderNavigation(plan),/unsupported type: Group 11 \(TEXT\)/);
+  assert.equal(hero.children.length,before);
 });
 
 test("menu rolls back entirely if long labels cannot fit in one row",async()=>{

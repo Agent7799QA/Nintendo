@@ -1,6 +1,6 @@
 # D3 — Nintendo 3DS desktop header navigation QA
 
-**Status:** PENDING actual Figma Desktop apply and prototype click-test.
+**Status:** first real preview failed safely with "Group 11" not matching FRAME-only resolver. The fix accepts named GROUP target (2026-11-17); preview/apply and prototype click-test remain pending.
 
 Checks:
 - Development-only target and exact six frame targets resolve uniquely.

@@ -680,9 +680,17 @@ function resolveHeaderNavigation(plan) {
       if (parents.length !== 1) throw new Error("Header target container is missing or ambiguous: " + def.parentName);
       parent = parents[0];
     }
-    const matches = parent.children.filter((n) => n.name === def.frameName && n.type === "FRAME");
+    // The historical online-services block is named "Group 11" and may be a
+    // Figma GROUP rather than FRAME. The original resolver incorrectly
+    // discarded groups even though the existing section was present.
+    const matches = parent.children.filter((n) => n.name === def.frameName);
     if (matches.length !== 1) throw new Error("Header target is missing or ambiguous: " + def.frameName);
-    return { ...def, target: matches[0] };
+    const target = matches[0];
+    const isValidTarget = target.type === "FRAME" ||
+      (def.slug === "online" && target.type === "GROUP");
+    if (!isValidTarget)
+      throw new Error("Header target has unsupported type: " + def.frameName + " (" + target.type + ")");
+    return { ...def, target };
   });
   const navNodes = hero[0].children.filter((n) => n.name === HEADER_NAV_NAME);
   if (navNodes.length > 1) throw new Error("Multiple desktop navigation frames already exist.");
@@ -721,7 +729,8 @@ function previewHeaderNavigation(plan) {
     navigation: "SCROLL_TO", count: targetLinks.length,
     links: targetLinks.map((link) => ({
       label: link.label, anchor: "#" + link.slug,
-      frameName: link.frameName, nodeId: link.target.id
+      frameName: link.frameName, nodeId: link.target.id,
+      nodeType: link.target.type
     })),
     note: "Prototype Scroll to actions are checked structurally; click-test the prototype after apply."
   };

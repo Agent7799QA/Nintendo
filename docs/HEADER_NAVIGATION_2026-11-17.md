@@ -39,3 +39,17 @@ Scope: **Figma Development only**, 1920px desktop. Original Figma and main branc
 - Figma prototype scroll behavior still requires a real desktop prototype playback check. Scroll to targets inside nested frames or a long root frame must be verified in the viewing mode used for presentation; the plugin does not change the page's scrolling settings.
 
 Status: **implementation in feature branch; real-editor preview, apply, interactive and visual QA PENDING**.
+
+
+## Fix 2026-11-17 — Group 11 is not necessarily a Frame
+
+The first real-preview run returned `Header target is missing or ambiguous: Group 11`.
+The historical online services section can be a Figma **GROUP** node, while the first
+implementation only accepted **FRAME** targets. The resolver now matches by exact name
+first and allows a **GROUP** specifically for the online-services destination.
+Preview exposes `nodeType` to make the distinction visible. Duplicate or missing names
+remain hard failures. After pulling the fix, restart the plugin and re-run the preview;
+no edits occurred during the failed read-only preview.
+
+The user must still perform a real prototype click test to confirm Figma scrolls
+to the Group target in its intended viewing mode.
