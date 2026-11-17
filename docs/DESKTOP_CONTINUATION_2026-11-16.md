@@ -11,9 +11,9 @@ Date: 2026-11-16, Monday. Branch: feat/figma-local-plugin.
 ## Known accepted baseline
 
 - Figma Development: JhR9nG7WtwFf4X34EdBsQt; original or24v6XvbkDh57DH6E1jqi must never be edited.
-- Main frame: 1920 × 24663 px.
+- Main frame: 1920 × 24483 px (current accepted desktop state; 24663 px was pre-D1).
 - Four restored sections: structural PASS, gaps 0, warnings 0, errors 0.
-- Gallery 2034:140: 1080 px high, 6 covers, visual PASS with minor spacing notes.
+- Gallery 2034:140: 900 px high, 6 covers, visual PASS (2026-11-17); 1080 px was pre-D1 baseline.
 - Local plugin automated tests: 26/26 PASS on Mac before desktop refinement commit.
 
 ## D1 — optional density refinement
@@ -29,7 +29,7 @@ Goal: remove unnecessary vertical empty space in the six game cards **without ch
 - Acceptance: QA Audit PASS, pendingGameIllustrations 0, warnings/errors 0, all 8 joins 0px; export new screenshot and inspect.
 - If result looks worse than the accepted 1080px variant, use Figma Undo.
 
-**Status 2026-11-16:** Real Figma Development apply completed: six cards changed, gallery 900px, main frame 24483px, shifted −180px. Subsequent **QA Audit: PASS**, no warnings/errors, 8/8 zero-gap section joins, 0 pending illustrations. **New PNG export still needed for final D1 visual acceptance.**
+**Status 2026-11-17 (Tuesday): D1 CLOSED — PASS.** Real-editor apply confirmed, six cards changed, gallery 900px, main frame 24483px, shifted −180px. Subsequent QA Audit PASS with 0 warnings/errors, 8/8 zero-gap joins and no pending illustrations. User-supplied post-compaction PNG visually reviewed: all 6 correct covers, both Pokémon X/Y covers, intact titles/descriptions, no visible clipping, improved spacing. No further work on gallery required.
 
 ## D2 — full desktop page review
 
@@ -45,4 +45,4 @@ Prepare mapping to Tilda Zero Blocks and an assets inventory. Do not publish Nin
 
 ## Exit criteria
 
-D1: only after Mac QA and a fresh PNG export. D2–D4 remain open pending evidence. Do not merge to main without final review and user approval.
+D1: CLOSED after real-editor QA Audit PASS and new PNG screenshot visual PASS (2026-11-17). D2–D4 remain open pending evidence. Do not merge to main without final review and user approval.
