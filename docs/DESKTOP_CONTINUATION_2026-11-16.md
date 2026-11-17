@@ -35,6 +35,10 @@ Goal: remove unnecessary vertical empty space in the six game cards **without ch
 
 Review hero → history → New 3DS → construction/specifications → 3D infographic → gallery → online closure → heritage. Examine typography, image cropping, empty areas, vertical pacing, seams, and desktop readability. Record visual issues with Figma frame IDs. Do not modify already accepted informational content without documented defects.
 
+## Designer sync — Group 11 (current work)
+
+Source original Group 11 node 249:62 has four native Desktop frames at 1920 × 4364px; existing Development Group 11 was 2848px. Transfer with the opt-in v0.7 local plugin after a manual native Figma copy/paste of the original group (no rasterization). Expected desktop page change from 24483px to 25999px if no other layout changes. The existing header Online services Scroll to route must be retargeted. **Status: code/tests ready; user-side paste/apply and real-editor QA pending.** See docs/GROUP11_TRANSFER_2026-11-17.md.
+
 ## D3 — desktop navigation/prototype QA
 
 Header menu code is prepared in the local plugin, with six exact labels and On click → Scroll to actions; user-side preview, explicit apply, screenshot QA and prototype interaction checks are required before acceptance. See `docs/HEADER_NAVIGATION_2026-11-17.md` and `docs/D3_HEADER_NAV_QA_2026-11-17.md`.

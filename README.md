@@ -68,6 +68,16 @@ A separate, opt-in local plugin panel **«Шапка · якорное меню 
 
 Mobile layout remains deferred. Existing author text and the 900px accepted gallery are unaffected.
 
+## New v0.7 — transfer designer's updated Group 11
+
+The original Figma's latest **Group 11** is a native 1920 × 4364px group with four Desktop frames. The Development Group 11 is 2848px in the accepted checkpoint.
+
+Use Figma's own clipboard to copy the entire Group 11 **from original to Development**, paste it on the page outside Frame 1, and rename the new layer `IMPORT | Group 11`. Leave the existing Development Group 11 unchanged.
+
+Then launch the local integrator, select `content/restore-v1.json`, run **«Проверить копию Group 11 · без изменений»**, and, after reviewing the exact source/target section height and six-menu state, explicitly approve **«Перенести Group 11 в лендинг»**. The plugin replaces that one section, shifts following sections, runs QA and updates the existing Online services header Scroll to link. See [Group 11 transfer](docs/GROUP11_TRANSFER_2026-11-17.md).
+
+This feature is **not yet applied to Figma**; the source designer file is never modified by the plugin. Mobile design remains deferred.
+
 ## Workflow policy
 
 The main branch is stable. Work on a feature branch, run `node --test`, visually verify in **Development**, and merge to main only after QA. The local Git checkout and GitHub `origin` are the synchronization boundary.

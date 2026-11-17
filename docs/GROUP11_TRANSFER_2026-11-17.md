@@ -34,3 +34,8 @@ To preserve editable layers, source images, fills and component instances, use *
 - The transfer is not a live link to the designer's source: it is one snapshot of Group 11. If the original changes again, it needs a new reviewed sync.
 - The copy may carry nested component instance references; verify their appearance after paste and after transfer. Figma's cross-file clipboard behavior may depend on component/library permissions.
 - Mobile remains outside scope.
+
+
+## Regression notes
+
+A pasted source Group 11 is not considered integrated until a real-editor sync report confirms `changed:true` and a subsequent QA Audit returns PASS. The 10 new native-copy transfer tests passed in the isolated mocked Figma runtime; the full local `npm run check` suite is still required on Mac (expected 51 tests total). The user has stated the existing six header transitions work before source synchronization; the online anchor must be retested after its destination node changes.
