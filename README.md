@@ -62,6 +62,12 @@ No photo assets are invented or pulled from the network. Existing design photos 
 - Next desktop-only tasks after gallery refinement: check the full landing page transitions, navigation/prototype interactions, and desktop Tilda fidelity.
 - Third-party game-cover publication rights remain unverified. Do not treat a successful visual review as publication clearance.
 
+## New v0.6 — desktop header navigation
+
+A separate, opt-in local plugin panel **«Шапка · якорное меню (десктоп)»** creates six native editable menu items in the intro with real **On click → Scroll to** prototype actions. Before applying, run the read-only anchor preview and review six exact target frame names. After explicit approval, apply only to the Development design, then click-test all six links in Figma Prototype. The same IDs are documented for future desktop Tilda Zero Blocks. See [Header navigation](docs/HEADER_NAVIGATION_2026-11-17.md).
+
+Mobile layout remains deferred. Existing author text and the 900px accepted gallery are unaffected.
+
 ## Workflow policy
 
 The main branch is stable. Work on a feature branch, run `node --test`, visually verify in **Development**, and merge to main only after QA. The local Git checkout and GitHub `origin` are the synchronization boundary.

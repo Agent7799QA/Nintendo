@@ -37,7 +37,9 @@ Review hero → history → New 3DS → construction/specifications → 3D infog
 
 ## D3 — desktop navigation/prototype QA
 
-Review all navigation link targets, hover/active states, overlays that could intercept clicks, and scroll positions. Figma structural QA does not test these interactions.
+Header menu code is prepared in the local plugin, with six exact labels and On click → Scroll to actions; user-side preview, explicit apply, screenshot QA and prototype interaction checks are required before acceptance. See `docs/HEADER_NAVIGATION_2026-11-17.md` and `docs/D3_HEADER_NAV_QA_2026-11-17.md`.
+
+Other page navigation, hover/active states, overlays intercepting clicks and scroll positions remain to be checked. Figma structural QA alone cannot prove interactive scrolling.
 
 ## D4 — Tilda desktop readiness
 
