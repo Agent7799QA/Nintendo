@@ -78,6 +78,19 @@ Then launch the local integrator, select `content/restore-v1.json`, run **«Пр
 
 This feature is **not yet applied to Figma**; the source designer file is never modified by the plugin. Mobile design remains deferred.
 
+## Модель Nintendo 3DS и встраивание на сайт
+
+Актуальная модель разрабатывается параллельно в
+[`assets/models/nintendo-3ds/`](assets/models/nintendo-3ds/README.md):
+`Nintendo3DS_CleanInteractive.glb`. **Не использовать старую модель**
+`Nintendo3DS_Pristine_Interactive.glb` как источник для текущей интеграции.
+
+Figma Development показывает только статичный постер в секции «Техническое строение»,
+в Tilda тот же блок содержит вращаемый WebGL-просмотрщик.
+См. [инструкцию и проверку](docs/TECH_3D_INTEGRATION_2026-11-20.md)
+и [HTML для Tilda](tilda/technical-3d-embed.html).
+GLB должен быть опубликован по публичному HTTPS-адресу; путь в репозитории — не веб-хостинг.
+
 ## Workflow policy
 
 The main branch is stable. Work on a feature branch, run `node --test`, visually verify in **Development**, and merge to main only after QA. The local Git checkout and GitHub `origin` are the synchronization boundary.

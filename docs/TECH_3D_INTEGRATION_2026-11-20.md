@@ -1,13 +1,59 @@
-# 3D model in Technical Construction — Figma / Tilda
+# Nintendo 3DS — 3D в разделе «Техническое строение»
 
-Date: 2026-11-20 (Friday), branch feat/figma-local-plugin, desktop only.
+Дата сверки: 2026-11-20 (пятница). Ветка: `feat/figma-local-plugin`. Только десктоп.
 
-Figma Development: section тех строение (node 64:155, 1920×975), central raster slot Nintendo 3DS — реальные органы управления (2008:70, x566/y162, 780×700). Four information cards stay unchanged.
+## 1. Актуальный источник 3D (параллельная разработка)
 
-Local plugin opt-in panel imports poster_tech_780x700.png as an IMAGE fill, after a read-only preview and explicit confirmation. PNG and GLB files are distributed in Nintendo3DS_Technical_Section_Figma_Tilda.zip in the conversation. Github contains only text integration source; binary assets remain separate until locally added.
+**Единственный актуальный путь модели в Git:**
+`assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb`.
 
-On Tilda the same 780×700 area runs a real WebGL viewer via model-viewer 4.1.0. Paste TILDA_ZERO_BLOCK_TECH.html into an HTML element of the Technical Zero Block or T123 as appropriate. Host the GLB and PNG at public HTTPS paths and replace both placeholders in the code. Site interaction cannot be demonstrated inside Figma canvas.
+Рядом расположены `build_n3ds_glb.py`, `viewer.html`, `report.json`, `README.md`. Эти файлы принадлежат параллельному процессу детализации модели: **интеграция не изменяет и не перемещает их**.
 
-Swapping the newer GLB at the same HTTPS URL is enough for site data if dimensions, origin and camera match. Browser/CDN caching may require versioning; Figma static poster needs updating separately. Do not change original Figma, mobile, author text or accepted four cards.
+По текущему `report.json`: **159404 байта, 83 объекта геометрии, 13536 треугольников**. Это промежуточные данные; при каждой пересборке могут меняться. Ранее выданный архив `Nintendo3DS_Pristine_Interactive_Web_v1.zip` и файл `Nintendo3DS_Pristine_Interactive.glb` не являются актуальным источником для этого лендинга.
 
-QA: model glb approx 197KB / 79 geometries / 15,916 triangles, imported poster 780×700. Backend/UI syntax checked in code mode. Full Mac npm run check and real-editor QA / live Tilda QA remain pending.
+Проверка локального просмотрщика из корня репозитория:
+```bash
+python3 -m http.server 8080
+```
+Открыть `http://localhost:8080/assets/models/nintendo-3ds/viewer.html`. Его `src="./Nintendo3DS_CleanInteractive.glb"` уже соответствует текущему каталогу.
+
+## 2. Figma — основной макет
+
+Development file: `JhR9nG7WtwFf4X34EdBsQt` (исходный `or24v6XvbkDh57DH6E1jqi` запрещено менять).
+
+- Секция `тех строение`: node `64:155`, **1920 × 975px**.
+- Центральный прямоугольник `Nintendo 3DS — реальные органы управления`: node `2008:70`, **x=566, y=162, 780×700px**.
+- Четыре карточки с описаниями вокруг модели не изменять.
+- В Figma будет лишь **постер (статичное PNG)**; полноценный WebGL там не выполняется.
+- Локальный плагин уже имеет отдельный режим предпросмотра/установки PNG-постера.
+
+**ВАЖНО:** ранее подготовленный постер мог быть получен из предыдущей версии GLB. После завершения новой детализации сделать новый PNG из `Nintendo3DS_CleanInteractive.glb` (780×700), затем импортировать в Development. Не выдавать старый постер за актуальный рендер текущей модели.
+
+## 3. Tilda — публикация интерактивного просмотрщика
+
+Использовать исходник для вставки: [`tilda/technical-3d-embed.html`](../tilda/technical-3d-embed.html). Это код **для HTML-элемента Zero Block**, занимающего те же 780×700 px (координаты в макете: x=566, y=162), либо для T123 с отдельно проверенным размещением.
+
+В коде задано **актуальное имя файла**:
+`assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb`.
+
+Перед публикацией заменить `REPLACE_WITH_PUBLIC_HTTPS_HOST` в атрибуте `src` на **реальный публичный HTTPS-хост** файлов модели. Путь в Git-клоне сам по себе не является URL, доступным посетителям Tilda. Хранилище должно разрешать загрузку файла и кросс-доменные запросы (CORS), если Tilda и хост отличаются. Модель не загружается из `file://` и `sandbox:/`.
+
+Управление: мышь — поворот, колёсико — масштаб, автоповорот. Использован `model-viewer` 4.1.0. Шаблон не содержит мобильной компоновки.
+
+При публикации сначала проверить внешний вид после загрузки нового GLB и реальную работу вращения мышью. Не считать успешную отрисовку постера в Figma доказательством WebGL-работы на сайте.
+
+## 4. Правило дальнейших обновлений
+
+- **Новая геометрия:** перезаписать актуальный `assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb` и разместить собранный файл по тому же публичному HTTPS-URL; HTML останется прежним, если путь, масштаб и ориентация совместимы.
+- **Кэш:** при необходимости обновить query-версию в URL (`?v=...`) или настроить кеширование на хосте.
+- **Figma:** обновить постер отдельно, когда внешний вид модели изменится.
+- Не перезаписывать параллельный генератор или файлы модели из интеграционного этапа.
+
+## 5. QA-статус
+
+- ✅ Проверено присутствие новой директории, актуального GLB, `viewer.html` и `report.json` в GitHub feature-ветке.
+- ✅ Сверено имя GLB в `viewer.html` и `report.json`.
+- ⏳ Проверка новой модели в браузере и Figma-постер после последней детализации — не завершены.
+- ⏳ Figma Desktop QA Audit после импорта обновлённого постера — не предоставлен.
+- ⏳ Реальная публикация и проверка Tilda — не выполнены.
+- Исходная Figma, `main` и мобильная версия не затрагиваются.
