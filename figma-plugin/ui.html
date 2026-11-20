@@ -24,6 +24,8 @@
     #header-pane h2 { font-size:15px; }
     #group11-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
     #group11-pane h2 { font-size:15px; }
+    #tech3d-pane { border-top:1px solid #c4d1d6; padding-top:13px; margin-top:22px; }
+    #tech3d-pane h2 { font-size:15px; }
 .cover-field { margin: 12px 0; display:flex; gap:12px; align-items:center; padding:6px; border:1px solid #dbe6eb; border-radius:9px; }
     .cover-details { min-width:0; flex:1; }
     .cover-thumb { width:76px; height:99px; object-fit:contain; background:#f4f7f8; border-radius:7px; }
@@ -75,6 +77,14 @@
     <label><input type="checkbox" id="group11-approve"> Подтверждаю перенос именно дизайнерской копии Group 11, замену старого блока и сдвиг следующих секций только в Development.</label>
     <div class="row"><button id="apply-group11" class="primary" disabled>Перенести Group 11 в лендинг</button></div>
   </section>
+  <section id="tech3d-pane" hidden>
+    <h2>Техническое строение · интерактивная 3D-модель</h2>
+    <p>В Figma будет статический постер 780×700, а в Tilda на том же месте — настоящая вращающаяся модель GLB. Исходные карточки и тексты сохраняются.</p>
+    <label>Постер <code>poster_tech_780x700.png</code><input id="tech3d-file" type="file" accept=".png,image/png"></label>
+    <div class="row"><button id="tech3d-preview" disabled>Предпросмотр позиции · без изменений</button></div>
+    <label><input type="checkbox" id="tech3d-confirm"> Разрешаю заменить только центральную иллюстрацию в Development.</label>
+    <div class="row"><button id="tech3d-apply" class="primary" disabled>Вставить постер 3D-модели</button></div>
+  </section>
   <pre id="output" aria-live="polite">JSON не загружен.</pre>
   <p class="foot">Ни один существующий текст не удаляется и не заменяется. Новые секции выделены префиксом RESTORE. Проверь весь макет после применения, особенно высоту страницы.</p>
   <script>
@@ -103,6 +113,31 @@
     const group11PreviewBtn = document.getElementById("preview-group11");
     const group11ApplyBtn = document.getElementById("apply-group11");
     const group11Approve = document.getElementById("group11-approve");
+    const techPane=document.getElementById("tech3d-pane");
+    const techFile=document.getElementById("tech3d-file");
+    const techPreviewBtn=document.getElementById("tech3d-preview");
+    const techApplyBtn=document.getElementById("tech3d-apply");
+    const techConfirm=document.getElementById("tech3d-confirm");
+    let techPreviewId=0,techReady=false,techWillChange=false,techSignature=null;
+    function resetTechPreview() {
+      techPreviewId++;techReady=false;techWillChange=false;
+      techSignature=null;techConfirm.checked=false;
+    }
+    async function techMeta() {
+      const f=techFile.files&&techFile.files[0];
+      if(!f)throw Error("Выбери постер PNG.");
+      const dimension=await new Promise((resolve,reject)=>{
+        const url=URL.createObjectURL(f),img=new Image();
+        img.onload=()=>{
+          const size={width:img.naturalWidth,height:img.naturalHeight};
+          URL.revokeObjectURL(url);resolve(size);
+        };
+        img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Не удалось прочитать PNG."));};
+        img.src=url;
+      });
+      return {name:f.name,size:f.size,mime:f.type||"image/png",...dimension,
+        signature:[f.name,f.size,f.lastModified,dimension.width+"x"+dimension.height].join(":")};
+    }
     let group11RequestId = 0;
     let group11PreviewReady = false;
     let group11PreviewWillChange = false;
@@ -169,9 +204,11 @@
       group11PreviewBtn.disabled = !plan;
       group11ApplyBtn.disabled = !plan || !group11PreviewReady ||
         !group11PreviewWillChange || !group11Approve.checked;
+      techPreviewBtn.disabled=!plan||!techFile.files||techFile.files.length!==1;
+      techApplyBtn.disabled=!plan||!techReady||!techWillChange||!techConfirm.checked;
     }
     file.addEventListener("change", async () => {
-      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); invalidateHeaderPreview(); invalidateGroup11Preview(); releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; headerPane.hidden = true; group11Pane.hidden = true; artworkInputs = [];
+      plan = null; validAnalysis = false; approve.checked = false; invalidateArtworkPreview(); invalidateDesktopPreview(); invalidateHeaderPreview(); invalidateGroup11Preview(); resetTechPreview(); techFile.value=""; releaseArtworkPreviewObjectUrls(); artworkPane.hidden = true; desktopPane.hidden = true; headerPane.hidden = true; group11Pane.hidden = true; techPane.hidden = true; artworkInputs = [];
       try {
         const f = file.files && file.files[0];
         if (!f) return redraw();
@@ -252,6 +289,7 @@
       desktopPane.hidden = false;
       headerPane.hidden = false;
       group11Pane.hidden = false;
+      techPane.hidden = false;
     }
     function readDimensions(file) {
       return new Promise((resolve, reject) => {
@@ -371,6 +409,31 @@
       output.textContent = "Перенос Group 11 и обновление перехода меню...";
       parent.postMessage({ pluginMessage: { action: "apply-group11-transfer", plan } }, "*");
     });
+    techFile.addEventListener("change",()=>{resetTechPreview();redraw();});
+    techPreviewBtn.addEventListener("click",async()=>{
+      resetTechPreview();techPreviewBtn.disabled=true;
+      const requestId=techPreviewId;
+      try{
+        const meta=await techMeta();
+        if(requestId!==techPreviewId)return;
+        techSignature=meta.signature;
+        output.textContent="Проверка позиции без изменений...";
+        parent.postMessage({pluginMessage:{action:"preview-tech3d",requestId,plan,meta}},"*");
+      }catch(e){output.textContent="Ошибка постера: "+e.message;redraw();}
+    });
+    techConfirm.addEventListener("change",redraw);
+    techApplyBtn.addEventListener("click",async()=>{
+      if(!techReady||!techWillChange||!techConfirm.checked)return;
+      const signature=techSignature;
+      techReady=false;techApplyBtn.disabled=true;
+      try{
+        const meta=await techMeta();
+        if(meta.signature!==signature)throw Error("Файл изменился после предпросмотра.");
+        meta.base64=await readBase64(techFile.files[0]);
+        if((await techMeta()).signature!==signature)throw Error("Файл изменился во время чтения.");
+        parent.postMessage({pluginMessage:{action:"apply-tech3d",plan,meta}},"*");
+      }catch(e){resetTechPreview();output.textContent="Ошибка импорта: "+e.message;redraw();}
+    });
     window.onmessage = (event) => {
       const msg = event.data && event.data.pluginMessage;
       if (!msg) return;
@@ -379,6 +442,7 @@
         validAnalysis = false;
         invalidateHeaderPreview();
         invalidateGroup11Preview();
+        resetTechPreview();
       } else if (msg.type === "result" && msg.action === "analyze") {
         const r = msg.report;
         validAnalysis = r.errors.length === 0;
@@ -433,6 +497,14 @@
         output.textContent = "GROUP 11: ПЕРЕНОС ЗАВЕРШЁН\n\n" +
           JSON.stringify(msg.report, null, 2) +
           "\n\nПроверь QA Audit, скриншот и якорь «Онлайн сервисы».";
+      } else if (msg.type === "result" && msg.action === "preview-tech3d") {
+        if(msg.requestId!==techPreviewId)return;
+        techReady=true;techWillChange=msg.report.willChange;
+        output.textContent="3D: ПРЕДПРОСМОТР — без изменений\n\n"+JSON.stringify(msg.report,null,2);
+      } else if (msg.type === "result" && msg.action === "apply-tech3d") {
+        resetTechPreview();
+        output.textContent="3D: ПОСТЕР ОБНОВЛЁН В FIGMA\n\n"+JSON.stringify(msg.report,null,2)+
+          "\n\nНа сайте Tilda будет вращающийся GLB; здесь статическое изображение.";
       } else if (msg.type === "result" && msg.action === "integrate") {
         output.textContent = "Готово. Проверь Figma, затем запусти Analyze снова.\n\n" + JSON.stringify(msg.report, null, 2);
         approve.checked = false;

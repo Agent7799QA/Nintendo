@@ -1024,6 +1024,82 @@ async function applyGroup11Transfer(plan) {
   }
 }
 
+
+/* Desktop technical 3D section: only still PNG in Figma; real WebGL in Tilda. */
+const TECH3D_SECTION="тех строение";
+const TECH3D_SLOT="Nintendo 3DS — реальные органы управления";
+const TECH3D_KEY="nintendo3ds-technical-3d-poster-v1";
+function tech3dCheckMeta(m,bytes=false) {
+ if(!m || m.mime!=="image/png" || m.width!==780 || m.height!==700 ||
+    m.size<5000 || m.size>4*1024*1024 || !m.name?.toLowerCase().endsWith(".png") ||
+    typeof m.signature!=="string" || m.signature.length>280 ||
+    !m.signature.startsWith(m.name+":"+m.size+":"))
+    throw Error("Poster must be PNG 780×700 px, 5KB–4MB.");
+ if(bytes && (!m.base64 || typeof m.base64!=="string"))
+    throw Error("Missing poster bytes.");
+}
+function tech3dTarget(plan) {
+ assertSafeTarget(plan);
+ const main=findMain();
+ assertDevelopmentSignature(main);
+ const match=main.children.filter(n=>n.name===TECH3D_SECTION && n.type==="FRAME");
+ if(match.length!==1)throw Error("Expected one technical construction section.");
+ const section=match[0];
+ if(Math.abs(section.width-1920)>1||Math.abs(section.height-975)>1)
+   throw Error("Technical construction geometry differs from accepted 1920×975.");
+ const slots=section.children.filter(n=>n.name===TECH3D_SLOT && n.type==="RECTANGLE");
+ if(slots.length!==1)throw Error("Technical illustration slot missing or ambiguous.");
+ const slot=slots[0];
+ if(Math.abs(slot.x-566)>1||Math.abs(slot.y-162)>1||
+    Math.abs(slot.width-780)>1||Math.abs(slot.height-700)>1)
+   throw Error("Central illustration rectangle changed geometry; refusing to overwrite.");
+ for(let i=1;i<=4;i++) {
+   if(section.children.filter(n=>n.name==="Карточка органа управления "+i).length!==1)
+     throw Error("Control card "+i+" missing or duplicated.");
+ }
+ const prior=slot.getPluginData(TECH3D_KEY)||"";
+ if(!Array.isArray(slot.fills))throw Error("Unsupported existing fills.");
+ if(slot.fills.some(f=>f.type==="IMAGE")&&!prior)
+   throw Error("An untracked designer image occupies the 3D slot; refusing to overwrite.");
+ return {main,section,slot,prior};
+}
+function tech3dPreview(plan,m) {
+ tech3dCheckMeta(m);
+ const {main,section,slot,prior}=tech3dTarget(plan);
+ return {
+   readOnly:true,willChange:prior!==m.signature,
+   sectionId:section.id,sectionName:section.name,
+   slotId:slot.id,x:slot.x,y:slot.y,width:slot.width,height:slot.height,
+   currentPageHeight:main.height,expectedPageHeight:main.height,
+   preservedControlCards:4,selectedFile:m.name,
+   figmaContent:"static GLB render poster",siteContent:"interactive GLB on Tilda",
+   note:"No author texts, cards, section dimensions or WebGL code are changed in Figma."
+ };
+}
+async function tech3dApply(plan,m) {
+ tech3dCheckMeta(m,true);
+ const preview=tech3dPreview(plan,m);
+ if(!preview.willChange)return {changed:false,slotId:preview.slotId,pageHeight:preview.currentPageHeight};
+ const {main,section,slot,prior}=tech3dTarget(plan);
+ const bytes=figma.base64Decode(m.base64);
+ if(bytes.length!==m.size)throw Error("Poster file size changed after preview.");
+ const image=figma.createImage(bytes);
+ const size=await image.getSizeAsync();
+ if(size.width!==780||size.height!==700)throw Error("Poster intrinsic dimensions differ from preview.");
+ const previousFills=slot.fills;
+ try {
+   slot.fills=[{type:"IMAGE",scaleMode:"FILL",imageHash:image.hash}];
+   slot.setPluginData(TECH3D_KEY,m.signature);
+ }catch(e){
+   slot.fills=previousFills;
+   slot.setPluginData(TECH3D_KEY,prior);
+   throw e;
+ }
+ return {changed:true,slotId:slot.id,sectionId:section.id,posterSize:"780×700",
+   preservedControlCards:4,sectionHeight:section.height,pageHeight:main.height,
+   interactiveViewer:"Tilda only"};
+}
+
 figma.ui.onmessage = async (message) => {
   try {
     const plan = message.plan;
@@ -1060,6 +1136,12 @@ figma.ui.onmessage = async (message) => {
     } else if (message.action === "apply-group11-transfer") {
       const report = await applyGroup11Transfer(plan);
       figma.ui.postMessage({ type: "result", action: "apply-group11-transfer", report });
+    } else if (message.action === "preview-tech3d") {
+      const report=tech3dPreview(plan,message.meta);
+      figma.ui.postMessage({type:"result",action:"preview-tech3d",requestId:message.requestId,report});
+    } else if (message.action === "apply-tech3d") {
+      const report=await tech3dApply(plan,message.meta);
+      figma.ui.postMessage({type:"result",action:"apply-tech3d",report});
     } else if (message.action === "integrate") {
       const report = await integrate(plan);
       figma.ui.postMessage({ type: "result", action: "integrate", report });
