@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Nintendo 3DS · интерактивная 3D-модель v2</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#172832}
+*{box-sizing:border-box}body{margin:0;background:#fff}
+.wrap{max-width:1440px;margin:0 auto;padding:28px clamp(16px,4vw,60px) 40px}
+.marker{display:block;width:85px;height:5px;border-radius:4px;background:#0f9dbb;margin:0 0 18px}
+h1{font-size:clamp(24px,3vw,42px);letter-spacing:-.03em;margin:0 0 10px}p{color:#627580;line-height:1.5;margin:0 0 18px}
+.viewer{background:radial-gradient(circle at 45% 30%,#fff 0%,#f4f9fb 48%,#e9f4f9 100%);border:1px solid #dce9ec;border-radius:22px;overflow:hidden;position:relative}
+model-viewer{display:block;width:100%;height:clamp(440px,57vw,730px);background:transparent;--poster-color:transparent;outline:0;touch-action:pan-y}
+.status{position:absolute;top:15px;left:17px;background:rgba(255,255,255,.94);color:#345363;padding:8px 14px;border-radius:12px;font-size:12px;box-shadow:0 3px 18px #bfd4df40}
+.controls{background:#ffffffdb;border-top:1px solid #e2eaee;padding:12px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+button{border:1px solid #d2e1e5;border-radius:9px;padding:10px 16px;background:#fff;color:#17313d;font:600 13px inherit;cursor:pointer}
+button:hover{color:#008fb0;border-color:#10a7be}button:focus-visible{outline:3px solid #28b9d5;outline-offset:2px}
+.tip{margin-left:auto;color:#59717e;font-size:12px}.fine{font-size:12px;margin:12px 0}
+@media(max-width:680px){.tip{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<span class="marker"></span><h1>Nintendo 3DS · 3D-модель v2</h1>
+<p>Поворачивайте консоль мышью, чтобы рассмотреть оба экрана, шарнир и элементы корпуса со всех сторон.</p>
+<div class="viewer" id="viewer">
+<model-viewer id="console3d" src="./Nintendo3DS_CleanInteractive_v2.glb" poster="./poster_v2.webp"
+ alt="Неповреждённая Nintendo 3DS в бирюзовом корпусе, интерактивная модель"
+ camera-controls disable-pan touch-action="pan-y" loading="eager"
+ camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="32deg"
+ min-field-of-view="18deg" max-field-of-view="48deg" shadow-intensity="0.7"
+ exposure="1.25" interaction-prompt="auto"></model-viewer>
+<div id="status" class="status" role="status">Загрузка модели…</div>
+<div class="controls">
+<button id="reset" type="button">Сбросить ракурс</button>
+<button id="rotate" type="button" aria-pressed="false">Автовращение: выкл.</button>
+<button id="fullscreen" type="button">На весь экран</button>
+<span class="tip">Зажмите левую кнопку мыши — вращение · Колёсико — масштаб</span>
+</div></div>
+<p class="fine">Авторская стилизованная реконструкция CTR-001, неофициальная и не инженерный CAD-оригинал.</p>
+</main>
+<script>
+const model=document.getElementById('console3d');
+const status=document.getElementById('status');
+model.addEventListener('load',()=>{status.textContent='Модель готова';setTimeout(()=>status.hidden=true,1500)});
+model.addEventListener('error',()=>{status.hidden=false;status.textContent='GLB не загружен: проверьте локальный HTTP-сервер и файлы.'});
+document.getElementById('reset').addEventListener('click',()=>{
+ model.setAttribute('camera-orbit','-32deg 65deg auto');
+ model.setAttribute('camera-target','0m 0.032m 0m');
+ model.jumpCameraToGoal?.();
+});
+document.getElementById('rotate').addEventListener('click',event=>{
+ const enabled=!model.hasAttribute('auto-rotate');model.toggleAttribute('auto-rotate',enabled);
+ event.currentTarget.setAttribute('aria-pressed',String(enabled));
+ event.currentTarget.textContent='Автовращение: '+(enabled?'вкл.':'выкл.');
+});
+document.getElementById('fullscreen').addEventListener('click',()=>{
+ const v=document.getElementById('viewer');
+ if(document.fullscreenElement)document.exitFullscreen(); else v.requestFullscreen?.();
+});
+</script>
+</body></html>

@@ -1,0 +1,39 @@
+{
+  "model": "Nintendo 3DS CTR-001, aqua (stylized pristine reconstruction) v2",
+  "source": "new procedural geometry, no original damaged OBJ mesh or texture atlas used",
+  "sha256": "41a815d59ee844e3511d2337a8da856278fd440ba4b974e1aa392be3c6196a79",
+  "size_bytes": 240296,
+  "geometry_objects": 127,
+  "triangles": 19266,
+  "y_up": true,
+  "bounds_m": [
+    [
+      -0.06700000166893005,
+      -0.006409999914467335,
+      -0.059008073061704636
+    ],
+    [
+      0.06700000166893005,
+      0.07263804972171783,
+      0.03759999945759773
+    ]
+  ],
+  "open_model_extents_m": [
+    0.1340000033378601,
+    0.07904804963618517,
+    0.09660807251930237
+  ],
+  "design_basis_closed_mm": [
+    134,
+    74,
+    21
+  ],
+  "hinge_connection_vertex_distance_mm_max": 2,
+  "hinge_connection_aabb_overlap": true,
+  "file_format": "glTF 2.0 binary GLB",
+  "pbr": true,
+  "browser_viewer": "viewer_v2.html, model-viewer 4.1.0 via CDN",
+  "image_QA": "nine off-screen GLTF renders of exact v2 GLB",
+  "browser_QA": "not performed; user-side browser/Tilda playback required",
+  "limitations": "stylized reconstruction, not a fully accurate engineering CAD model; parts approximated"
+}
