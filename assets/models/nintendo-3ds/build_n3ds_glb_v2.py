@@ -448,7 +448,7 @@ for geom in scene.geometry.values():
 
 
 # Export
-out_glb = OUT / 'Nintendo3DS_CleanInteractive_v2.glb'
+out_glb = OUT / 'Nintendo3DS_CleanInteractive.glb'
 out_glb.write_bytes(scene.export(file_type='glb'))
 
 # report

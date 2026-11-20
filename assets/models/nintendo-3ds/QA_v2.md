@@ -40,7 +40,7 @@ Status: **structural QA PASS / offline rendered QA PASS / real browser + Tilda Q
 - Small details/decals depend on browser support for alpha-blended glTF materials. Verify in Chrome/Safari in the final demo.
 - Browser/WebGL/Tilda deployment and click interactions have **not** been run in this environment; must be tested locally.
 - Default layout is **desktop**, mobile remains deferred.
-- Original Figma design and existing v1 files remain untouched.
+- Original Figma design remains untouched. Previous GLB revisions are retained in Git history.
 
 ## Test locally
 
@@ -50,7 +50,7 @@ From the model directory:
 python3 -m http.server 8080
 ```
 
-Open `http://localhost:8080/viewer_v2.html`. The viewer uses version-pinned `<model-viewer>` on jsDelivr CDN and therefore requires network for first load. For Tilda, upload `Nintendo3DS_CleanInteractive_v2.glb` to HTTPS hosting, replace `YOUR-DOMAIN.example` in `TILDA_EMBED_v2.html`, then test rotation, reset, zoom, fullscreen and auto-rotation.
+Open `http://localhost:8080/viewer_v2.html`. The viewer uses version-pinned `<model-viewer>` on jsDelivr CDN and therefore requires network for first load. For Tilda, upload `Nintendo3DS_CleanInteractive.glb` to HTTPS hosting, replace `YOUR-DOMAIN.example` in `TILDA_EMBED_v2.html`, then test rotation, reset, zoom, fullscreen and auto-rotation.
 
 ## QA visual references
 

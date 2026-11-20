@@ -1,25 +1,28 @@
 {
   "file": "Nintendo3DS_CleanInteractive.glb",
-  "sha256": "76843189bac6720cd0850f7a41e671c2ff4c66b0a00fb7912562626aa17a6629",
-  "geometry_count": 83,
-  "triangle_count": 13536,
+  "sha256": "41a815d59ee844e3511d2337a8da856278fd440ba4b974e1aa392be3c6196a79",
+  "geometry_count": 127,
+  "triangle_count": 19266,
   "bounds_m": [
     [
       -0.06700000166893005,
-      -0.056698501110076904,
-      -0.008799999952316284
+      -0.006409999914467335,
+      -0.059008073061704636
     ],
     [
       0.06700000166893005,
-      0.03830000013113022,
-      0.0695962980389595
+      0.07263804972171783,
+      0.03759999945759773
     ]
   ],
   "extents_m": [
     0.1340000033378601,
-    0.09499850124120712,
-    0.07839629799127579
+    0.07904804963618517,
+    0.09660807251930237
   ],
-  "glb_bytes": 159404,
-  "note": "Clean assembled stylized Nintendo 3DS-style GLB; no broken texture atlas used."
+  "glb_bytes": 240296,
+  "coordinate_system": "Y-up",
+  "source_description": "new procedural geometry, no original damaged OBJ mesh or texture atlas used",
+  "validation": "offline GLB structural/visual QA PASS; real browser interaction QA pending",
+  "limitations": "stylized reconstruction, not a fully accurate engineering CAD model; parts approximated"
 }
