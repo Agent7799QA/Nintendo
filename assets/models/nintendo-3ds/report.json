@@ -1,0 +1,25 @@
+{
+  "file": "Nintendo3DS_CleanInteractive.glb",
+  "sha256": "76843189bac6720cd0850f7a41e671c2ff4c66b0a00fb7912562626aa17a6629",
+  "geometry_count": 83,
+  "triangle_count": 13536,
+  "bounds_m": [
+    [
+      -0.06700000166893005,
+      -0.056698501110076904,
+      -0.008799999952316284
+    ],
+    [
+      0.06700000166893005,
+      0.03830000013113022,
+      0.0695962980389595
+    ]
+  ],
+  "extents_m": [
+    0.1340000033378601,
+    0.09499850124120712,
+    0.07839629799127579
+  ],
+  "glb_bytes": 159404,
+  "note": "Clean assembled stylized Nintendo 3DS-style GLB; no broken texture atlas used."
+}
