@@ -80,7 +80,9 @@
   <section id="tech3d-pane" hidden>
     <h2>Техническое строение · интерактивная 3D-модель</h2>
     <p>В Figma будет статический постер 780×700, а в Tilda на том же месте — настоящая вращающаяся модель GLB. Исходные карточки и тексты сохраняются.</p>
-    <label>Постер <code>poster_tech_780x700.png</code><input id="tech3d-file" type="file" accept=".png,image/png"></label>
+    <label>Постер актуальной модели <code>assets/models/nintendo-3ds/poster_v2.webp</code> (или готовый PNG 780×700). Плагин автоматически подготовит PNG для Figma.
+      <input id="tech3d-file" type="file" accept=".webp,image/webp,.png,image/png">
+    </label>
     <div class="row"><button id="tech3d-preview" disabled>Предпросмотр позиции · без изменений</button></div>
     <label><input type="checkbox" id="tech3d-confirm"> Разрешаю заменить только центральную иллюстрацию в Development.</label>
     <div class="row"><button id="tech3d-apply" class="primary" disabled>Вставить постер 3D-модели</button></div>
@@ -119,24 +121,54 @@
     const techApplyBtn=document.getElementById("tech3d-apply");
     const techConfirm=document.getElementById("tech3d-confirm");
     let techPreviewId=0,techReady=false,techWillChange=false,techSignature=null;
+    let techPrepared=null;
     function resetTechPreview() {
       techPreviewId++;techReady=false;techWillChange=false;
-      techSignature=null;techConfirm.checked=false;
+      techSignature=null;techPrepared=null;techConfirm.checked=false;
     }
-    async function techMeta() {
-      const f=techFile.files&&techFile.files[0];
-      if(!f)throw Error("Выбери постер PNG.");
-      const dimension=await new Promise((resolve,reject)=>{
-        const url=URL.createObjectURL(f),img=new Image();
-        img.onload=()=>{
-          const size={width:img.naturalWidth,height:img.naturalHeight};
-          URL.revokeObjectURL(url);resolve(size);
-        };
-        img.onerror=()=>{URL.revokeObjectURL(url);reject(Error("Не удалось прочитать PNG."));};
-        img.src=url;
+    // Convert the original v2 WebP in the plugin UI; preserve the full render,
+    // letterbox into exactly 780×700 (without stretching/cropping the console).
+    async function prepareTechPoster(f) {
+      if (!f || f.size < 500 || f.size > 8 * 1024 * 1024 ||
+          !/\.(webp|png)$/i.test(f.name))
+        throw new Error("Выбери poster_v2.webp либо PNG (до 8 МБ).");
+      const img=await new Promise((resolve,reject)=>{
+        const url=URL.createObjectURL(f);
+        const i=new Image();
+        i.onload=()=>{URL.revokeObjectURL(url);resolve(i);};
+        i.onerror=()=>{URL.revokeObjectURL(url);reject(new Error("Не удалось прочитать постер."));};
+        i.src=url;
       });
-      return {name:f.name,size:f.size,mime:f.type||"image/png",...dimension,
-        signature:[f.name,f.size,f.lastModified,dimension.width+"x"+dimension.height].join(":")};
+      const {naturalWidth:width,naturalHeight:height}=img;
+      if(width<200||height<200||width>4096||height>4096)
+        throw new Error("Размеры исходного постера не поддерживаются.");
+      let blob=f;
+      if(f.type==="image/webp"||/\.webp$/i.test(f.name)) {
+        const canvas=document.createElement("canvas");
+        canvas.width=780;canvas.height=700;
+        const ctx=canvas.getContext("2d");
+        if(!ctx)throw new Error("Нет доступа к Canvas для конвертации WebP.");
+        ctx.fillStyle="#f3f8fa";
+        ctx.fillRect(0,0,780,700);
+        const factor=Math.min(780/width,700/height);
+        const drawW=width*factor,drawH=height*factor;
+        ctx.drawImage(img,(780-drawW)/2,(700-drawH)/2,drawW,drawH);
+        blob=await new Promise((resolve,reject)=>{
+          canvas.toBlob(p=>p?resolve(p):reject(new Error("Не удалось преобразовать WebP в PNG.")),"image/png");
+        });
+      }else if(f.type==="image/png"||/\.png$/i.test(f.name)) {
+        if(width!==780||height!==700)
+          throw new Error("PNG должен иметь точный размер 780×700. Для автоматической подгонки используй poster_v2.webp.");
+      }else{
+        throw new Error("Поддерживаются только PNG и WebP.");
+      }
+      if(blob.size<5000||blob.size>4*1024*1024)
+        throw new Error("Конвертированный PNG имеет недопустимый размер.");
+      const name="poster_tech_780x700.png";
+      const meta={name,mime:"image/png",size:blob.size,width:780,height:700,
+        sourceName:f.name,sourceSize:f.size,
+        signature:[name,blob.size,f.name,f.size,f.lastModified,"780x700"].join(":")};
+      return {source:f,meta,blob};
     }
     let group11RequestId = 0;
     let group11PreviewReady = false;
@@ -414,8 +446,10 @@
       resetTechPreview();techPreviewBtn.disabled=true;
       const requestId=techPreviewId;
       try{
-        const meta=await techMeta();
+        const prepared=await prepareTechPoster(techFile.files&&techFile.files[0]);
         if(requestId!==techPreviewId)return;
+        techPrepared=prepared;
+        const meta=prepared.meta;
         techSignature=meta.signature;
         output.textContent="Проверка позиции без изменений...";
         parent.postMessage({pluginMessage:{action:"preview-tech3d",requestId,plan,meta}},"*");
@@ -427,10 +461,13 @@
       const signature=techSignature;
       techReady=false;techApplyBtn.disabled=true;
       try{
-        const meta=await techMeta();
-        if(meta.signature!==signature)throw Error("Файл изменился после предпросмотра.");
-        meta.base64=await readBase64(techFile.files[0]);
-        if((await techMeta()).signature!==signature)throw Error("Файл изменился во время чтения.");
+        const selected=techFile.files&&techFile.files[0];
+        if(!techPrepared||techPrepared.source!==selected||
+           techPrepared.meta.signature!==signature)
+          throw Error("Файл изменился после предпросмотра.");
+        const meta={...techPrepared.meta,base64:await readBase64(techPrepared.blob)};
+        if(techPrepared.source!==(techFile.files&&techFile.files[0]))
+          throw Error("Исходный файл изменился во время чтения.");
         parent.postMessage({pluginMessage:{action:"apply-tech3d",plan,meta}},"*");
       }catch(e){resetTechPreview();output.textContent="Ошибка импорта: "+e.message;redraw();}
     });

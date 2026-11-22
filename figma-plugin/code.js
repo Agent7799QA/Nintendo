@@ -1029,6 +1029,10 @@ async function applyGroup11Transfer(plan) {
 const TECH3D_SECTION="тех строение";
 const TECH3D_SLOT="Nintendo 3DS — реальные органы управления";
 const TECH3D_KEY="nintendo3ds-technical-3d-poster-v1";
+// Existing, verified Development-only illustration at node 2008:70.
+// Only this previously observed image may be replaced without plugin metadata.
+// Any other untracked designer image remains protected.
+const TECH3D_ACCEPTED_OLD_IMAGE="d2571f34a972fa8751b3c29f540916008ae0dd20";
 function tech3dCheckMeta(m,bytes=false) {
  if(!m || m.mime!=="image/png" || m.width!==780 || m.height!==700 ||
     m.size<5000 || m.size>4*1024*1024 || !m.name?.toLowerCase().endsWith(".png") ||
@@ -1059,7 +1063,9 @@ function tech3dTarget(plan) {
  }
  const prior=slot.getPluginData(TECH3D_KEY)||"";
  if(!Array.isArray(slot.fills))throw Error("Unsupported existing fills.");
- if(slot.fills.some(f=>f.type==="IMAGE")&&!prior)
+ const images=slot.fills.filter(f=>f.type==="IMAGE");
+ if(images.length>1 || (images.length===1 && !prior &&
+    images[0].imageHash!==TECH3D_ACCEPTED_OLD_IMAGE))
    throw Error("An untracked designer image occupies the 3D slot; refusing to overwrite.");
  return {main,section,slot,prior};
 }
@@ -1072,7 +1078,9 @@ function tech3dPreview(plan,m) {
    slotId:slot.id,x:slot.x,y:slot.y,width:slot.width,height:slot.height,
    currentPageHeight:main.height,expectedPageHeight:main.height,
    preservedControlCards:4,selectedFile:m.name,
-   figmaContent:"static GLB render poster",siteContent:"interactive GLB on Tilda",
+   sourcePoster:m.sourceName||m.name, existingImage:
+     slot.fills.filter(f=>f.type==="IMAGE").map(f=>f.imageHash),
+   figmaContent:"static GLB v2 render poster",siteContent:"interactive GLB on Tilda",
    note:"No author texts, cards, section dimensions or WebGL code are changed in Figma."
  };
 }
