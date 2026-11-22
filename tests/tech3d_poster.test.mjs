@@ -32,6 +32,7 @@ function setup(opts={}){
  for(let i=1;i<=4;i++)tech.appendChild(node("RECTANGLE","Карточка органа управления "+i));
  if(opts.missingCard)tech.children.pop();
  if(opts.untrackedImage)slot.fills=[{type:"IMAGE",imageHash:"designer-hash"}];
+ if(opts.confirmedImage)slot.fills=[{type:"IMAGE",imageHash:"d2571f34a972fa8751b3c29f540916008ae0dd20"}];
  const figma={
    fileKey:opts.original?"or24v6XvbkDh57DH6E1jqi":"JhR9nG7WtwFf4X34EdBsQt",
    currentPage:{children:[main]},showUI(){},ui:{postMessage(){}},
@@ -121,4 +122,20 @@ test("intrinsic PNG dimensions verified before fill assignment",async()=>{
  const {api,slot}=setup({badImageWidth:true});
  await assert.rejects(()=>api.tech3dApply(plan,poster),/intrinsic dimensions/);
  assert.equal(slot.fills[0].type,"SOLID");
+});
+
+test("verified existing Development illustration can be safely replaced",async()=>{
+ const {api,main,tech,slot}=setup({confirmedImage:true});
+ const oldHash=slot.fills[0].imageHash;
+ const p=api.tech3dPreview(plan,poster);
+ assert.equal(p.readOnly,true);
+ assert.equal(p.willChange,true);
+ assert.equal(p.existingImage[0],oldHash);
+ assert.equal(slot.fills[0].imageHash,oldHash);
+ const r=await api.tech3dApply(plan,poster);
+ assert.equal(r.changed,true);
+ assert.equal(tech.height,975);
+ assert.equal(main.height,25999);
+ assert.equal(slot.fills[0].imageHash,"poster-hash");
+ assert.equal(api.tech3dPreview(plan,poster).willChange,false);
 });
