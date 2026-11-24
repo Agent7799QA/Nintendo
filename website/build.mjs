@@ -8,14 +8,18 @@ import { renderDesign } from './render.mjs';
 const here = fileURLToPath(new URL('.', import.meta.url));
 const repo = resolve(here, '..');
 const privateOutput = join(repo, '.local');
-const { values: { figma } } = parseArgs({ options: { figma: { type: 'string' } } });
+const { values: { figma, technical } } = parseArgs({ options: { figma: { type: 'string' }, technical: { type: 'string' } } });
 if (!figma) {
-  console.error('Usage: npm run build:website -- --figma "/absolute/path/to/Nintendo 3DS — Development.fig"');
+  console.error('Usage: npm run build:website -- --figma "Original.fig" --technical "Nintendo 3DS — Development.fig"');
   process.exit(1);
 }
 
 const design = loadDesign(await readFile(resolve(figma)));
-const { artwork, anchorMarkup, defs, assets, toolbar, width, height } = renderDesign(design);
+if (design.meta.file_name === '3DS' && !technical) {
+  throw new Error('Original builds require --technical pointing to the previous Development export.');
+}
+const technicalDesign = technical ? loadDesign(await readFile(resolve(technical))) : undefined;
+const { artwork, anchorMarkup, defs, assets, toolbar, width, height } = renderDesign(design, { technicalDesign });
 const toolbarMarkup = toolbar ? `<div class="sticky-toolbar" aria-hidden="true">
       <svg viewBox="0 0 ${width} ${toolbar.height}" width="${width}" height="${toolbar.height}">${toolbar.artwork}</svg>
     </div>` : '';

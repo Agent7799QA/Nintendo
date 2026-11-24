@@ -7,12 +7,14 @@ const visible = (item) => item.visible !== false;
 const suffix = (id) => id.replace(':', '-');
 const route = (id) => `figma-${suffix(id)}`;
 const interactions = (layer) => (layer.prototypeInteractions ?? []).filter((event) => !event.isDeleted);
-const glyphKey = (index) => `glyph-${index}`;
 
-export function renderDesign(design) {
+export function renderDesign(design, { technicalDesign, technicalOnly = false, placement } = {}) {
   const { layers, children, archive, blobs } = design;
   const layout = selectLayout(design);
   const { root, rootId, navbarId, modelId, onlinePanelId } = layout;
+  if (technicalOnly && (layout.original || !placement)) throw new Error('Expected the previous Development technical frame and target placement.');
+  const namespace = technicalOnly ? 'technical-' : '';
+  const glyphKey = (index) => `${namespace}glyph-${index}`;
   const assets = new Map();
   const definitions = new Map();
   const paths = new Map();
@@ -20,7 +22,7 @@ export function renderDesign(design) {
   let sequence = 0;
 
   function definition(prefix, content) {
-    const id = `${prefix}-${++sequence}`;
+    const id = `${namespace}${prefix}-${++sequence}`;
     definitions.set(id, content(id));
     return id;
   }
@@ -297,11 +299,38 @@ export function renderDesign(design) {
     </foreignObject>`;
   }
 
+  if (technicalOnly) {
+    const section = layers.get('64:155');
+    if (section.name !== 'тех строение' || section.size.x !== placement.size.x || section.size.y !== placement.size.y) {
+      throw new Error('Technical frame geometry does not match the Original slot.');
+    }
+    const requiredCards = [
+      ['2008:73', 'Верхний экран'], ['2008:77', 'Circle Pad'],
+      ['2008:81', 'Регулятор 3D'], ['2008:85', 'Нижний экран'],
+    ];
+    for (const [id, label] of requiredCards) {
+      const card = layers.get(id);
+      if (card?.name !== label || card.textData?.characters !== label || !visible(card) ||
+          nodeId(card.parentIndex?.guid) !== '64:155') {
+        throw new Error(`Missing previous technical card: ${label}`);
+      }
+    }
+    const artwork = renderLayer({ ...section, transform: placement.transform });
+    if (anchors.size) throw new Error('Unexpected external navigation in the previous technical section.');
+    return { artwork, assets, defs: [...definitions.values()].join('\n') };
+  }
+  let replacement;
+  if (technicalDesign) {
+    if (!layout.original) throw new Error('The combined build requires Original as the primary source.');
+    const target = layers.get('64:155');
+    replacement = renderDesign(technicalDesign, { technicalOnly: true, placement: target });
+  }
   const navbar = layers.get(navbarId);
   const stickyNavbar = navbar?.scrollBehavior === 'STICKY_SCROLLS';
   let artwork = (children.get(rootId) ?? [])
     .filter((layer) => !stickyNavbar || nodeId(layer.guid) !== navbarId)
-    .map((layer) => renderLayer(layer)).join('\n');
+    .map((layer) => replacement && nodeId(layer.guid) === '64:155' ? replacement.artwork : renderLayer(layer)).join('\n');
+  if (replacement) for (const [path, bytes] of replacement.assets) assets.set(path, bytes);
   if (layout.footer) {
     const clip = definition('desktop', (id) => `<clipPath id="${id}"><rect width="${root.size.x}" height="${root.size.y}"/></clipPath>`);
     artwork = `<g clip-path="url(#${clip})">${artwork}</g>` + renderLayer({
@@ -322,5 +351,5 @@ export function renderDesign(design) {
     if (!layer) throw new Error(`Navigation target outside desktop: ${id}`);
     return `<span id="${route(id)}" class="section-anchor" style="top:${number(offset / layout.height * 100)}%" tabindex="-1"></span>`;
   }).join('');
-  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n'), width: root.size.x, height: layout.height };
+  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n') + (replacement?.defs ?? ''), width: root.size.x, height: layout.height };
 }
