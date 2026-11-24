@@ -1,4 +1,5 @@
 import { inverse, matrix, nodeId, number, svgPath, xml } from './figma.mjs';
+import { selectLayout, transformedBounds, resolveScrollTarget } from './layout.mjs';
 
 const color = ({ r, g, b }) => `rgb(${[r, g, b].map((v) => Math.round(v * 255)).join(' ')})`;
 const paintOpacity = (paint) => number((paint.opacity ?? 1) * (paint.color?.a ?? 1));
@@ -7,17 +8,11 @@ const suffix = (id) => id.replace(':', '-');
 const route = (id) => `figma-${suffix(id)}`;
 const interactions = (layer) => (layer.prototypeInteractions ?? []).filter((event) => !event.isDeleted);
 const glyphKey = (index) => `glyph-${index}`;
-const modelId = '2008:70';
-const onlinePanelId = '2070:182';
-const navbarId = '260:75';
 
 export function renderDesign(design) {
   const { layers, children, archive, blobs } = design;
-  const root = layers.get('6:21');
-  if (design.meta.file_name !== 'Nintendo 3DS — Development' || root?.size?.x !== 1920
-      || nodeId(layers.get(modelId)?.parentIndex?.guid) !== '64:155') {
-    throw new Error('Expected the Nintendo 3DS desktop Development design.');
-  }
+  const layout = selectLayout(design);
+  const { root, rootId, navbarId, modelId, onlinePanelId } = layout;
   const assets = new Map();
   const definitions = new Map();
   const paths = new Map();
@@ -77,10 +72,13 @@ export function renderDesign(design) {
       if (paint.type === 'IMAGE') return imagePaint(layer, paint, geometry);
       let fill;
       if (paint.type === 'SOLID') fill = color(paint.color);
-      else if (paint.type === 'GRADIENT_LINEAR') {
+      else if (paint.type === 'GRADIENT_LINEAR' || paint.type === 'GRADIENT_RADIAL') {
+        const radial = paint.type === 'GRADIENT_RADIAL';
+        const tag = radial ? 'radialGradient' : 'linearGradient';
+        const coordinates = radial ? 'cx="0.5" cy="0.5" r="0.5"' : 'x1="0" y1="0.5" x2="1" y2="0.5"';
         const gradient = definition('gradient', (id) =>
-          `<linearGradient id="${id}" x1="0" y1="0.5" x2="1" y2="0.5" gradientTransform="${matrix(inverse(paint.transform))}">${paint.stops.map((stop) =>
-            `<stop offset="${number(stop.position)}" stop-color="${color(stop.color)}" stop-opacity="${number(stop.color.a ?? 1)}"/>`).join('')}</linearGradient>`);
+          `<${tag} id="${id}" ${coordinates} gradientTransform="${matrix(inverse(paint.transform))}">${paint.stops.map((stop) =>
+            `<stop offset="${number(stop.position)}" stop-color="${color(stop.color)}" stop-opacity="${number(stop.color.a ?? 1)}"/>`).join('')}</${tag}>`);
         fill = `url(#${gradient})`;
       } else throw new Error(`Unsupported paint ${paint.type}: ${layer.name}`);
       return renderGeometry(geometry, `fill="${fill}" opacity="${paintOpacity(paint)}"`);
@@ -216,8 +214,8 @@ export function renderDesign(design) {
   }
 
   function buttonLabel(layer) {
-    const historyLabels = { '156:158': '2004–2009', '156:196': '2010', '156:233': '2011' };
-    if (historyLabels[nodeId(layer.guid)]) return historyLabels[nodeId(layer.guid)];
+    const historyLabel = layout.historyPoints.get(nodeId(layer.guid));
+    if (historyLabel) return historyLabel;
     const component = layers.get(nodeId(layer.symbolData?.symbolID)) ?? layer;
     const child = (children.get(nodeId(component.guid)) ?? []).find((item) => item.type === 'TEXT');
     return (child?.textData.characters ?? layer.textData?.characters ?? layer.name).replace(/\s+/g, ' ').trim();
@@ -226,6 +224,7 @@ export function renderDesign(design) {
   function renderLayer(layer, options = {}) {
     if (!visible(layer) || !layer.size || layer.opacity === 0) return '';
     const id = nodeId(layer.guid);
+    if (layout.original && id === layout.placeholderId) return '';
     const optionsMarkup = options.componentChild ? '' : ` data-figma-node="${id}"`;
     const action = interactions(layer).flatMap((event) => event.actions)
       .find((item) => item.navigationType === 'SCROLL_TO');
@@ -259,17 +258,17 @@ export function renderDesign(design) {
       } else {
         contents = fills + inner + strokes;
       }
-      if (id === modelId) contents += renderModel(layer);
+      if (id === modelId && !layout.original) contents += renderModel(layer);
     }
     if (action) {
-      const target = nodeId(action.transitionNodeID);
+      const target = resolveScrollTarget(layout, layers, id, nodeId(action.transitionNodeID));
       anchors.add(target);
       contents = `<a href="#${route(target)}"><rect width="${layer.size.x}" height="${layer.size.y}" fill="transparent"/>${contents}</a>`;
     }
     let attributes = '';
     if (swap || ownVariant) {
       const clickable = nodeId(swap?.transitionNodeID);
-      const historyPoint = ['156:158', '156:196', '156:233'].includes(id);
+      const historyPoint = layout.historyPoints.has(id);
       const size = historyPoint ? { x: 65, y: 72 } : layer.size;
       const label = layer.type === 'ROUNDED_RECTANGLE' ? options.componentLabel : buttonLabel(layer);
       attributes = ` class="variant"${historyPoint || swap ? ` role="button" tabindex="0" aria-label="${xml(label ?? layer.name)}"` : ''}${historyPoint ? ` aria-expanded="${layer.size.x > 65}" data-expanded-initial="${layer.size.x > 65}"` : ''}${ownVariant ? ` data-initial="${componentId}"` : ''}${clickable ? ` data-panel-target="${clickable}"` : ''}`;
@@ -277,12 +276,17 @@ export function renderDesign(design) {
     }
     if (id === onlinePanelId) attributes += ' data-panel=""';
     if (layer.blendMode === 'LINEAR_BURN') attributes += ' class="linear-burn"';
-    return `<g${optionsMarkup}${attributes} transform="${matrix(layer.transform)}" opacity="${number(layer.opacity ?? 1)}">${withEffects(layer, contents)}</g>`;
+    const rendered = `<g${optionsMarkup}${attributes} transform="${matrix(layer.transform)}" opacity="${number(layer.opacity ?? 1)}">${withEffects(layer, contents)}</g>`;
+    if (layout.original && id === modelId) {
+      const bounds = transformedBounds(layer);
+      return `<g class="model-fallback">${rendered}</g><g transform="translate(${number(bounds.x)} ${number(bounds.y)})">${renderModel({ size: { x: bounds.width, y: bounds.height } }, true)}</g>`;
+    }
+    return rendered;
   }
 
-  function renderModel(layer) {
+  function renderModel(layer, original = false) {
     return `<foreignObject width="${layer.size.x}" height="${layer.size.y}">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot${original ? ' model-slot--original' : ''}">
         <model-viewer id="console3d" src="./assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb"
           alt="Интерактивная модель Nintendo 3DS" camera-controls="" disable-pan=""
           camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="32deg"
@@ -295,9 +299,15 @@ export function renderDesign(design) {
 
   const navbar = layers.get(navbarId);
   const stickyNavbar = navbar?.scrollBehavior === 'STICKY_SCROLLS';
-  const artwork = (children.get('6:21') ?? [])
+  let artwork = (children.get(rootId) ?? [])
     .filter((layer) => !stickyNavbar || nodeId(layer.guid) !== navbarId)
     .map((layer) => renderLayer(layer)).join('\n');
+  if (layout.footer) {
+    const clip = definition('desktop', (id) => `<clipPath id="${id}"><rect width="${root.size.x}" height="${root.size.y}"/></clipPath>`);
+    artwork = `<g clip-path="url(#${clip})">${artwork}</g>` + renderLayer({
+      ...layout.footer, transform: { m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: root.size.y },
+    });
+  }
   const toolbar = stickyNavbar ? {
     artwork: renderLayer(navbar),
     height: navbar.size.y,
@@ -305,12 +315,12 @@ export function renderDesign(design) {
   const anchorMarkup = [...anchors].map((id) => {
     let layer = layers.get(id);
     let offset = 0;
-    while (layer && nodeId(layer.guid) !== '6:21') {
+    while (layer && nodeId(layer.guid) !== rootId) {
       offset += layer.transform.m12;
       layer = layers.get(nodeId(layer.parentIndex.guid));
     }
     if (!layer) throw new Error(`Navigation target outside desktop: ${id}`);
-    return `<span id="${route(id)}" class="section-anchor" style="top:${number(offset / root.size.y * 100)}%" tabindex="-1"></span>`;
+    return `<span id="${route(id)}" class="section-anchor" style="top:${number(offset / layout.height * 100)}%" tabindex="-1"></span>`;
   }).join('');
-  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n'), width: root.size.x, height: root.size.y };
+  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n'), width: root.size.x, height: layout.height };
 }

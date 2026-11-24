@@ -95,3 +95,18 @@ model-viewer[data-ready] {
 model-viewer:not([data-ready]) {
   pointer-events: none;
 }
+
+/* Preserve the author’s background; the original vector remains the no-WebGL fallback. */
+.model-slot--original model-viewer[data-ready] {
+  background: transparent;
+}
+.model-fallback[hidden] {
+  display: none;
+}
+.sticky-toolbar svg a {
+  pointer-events: auto;
+}
+.sticky-toolbar a:focus-visible {
+  outline: 3px solid #0a7388;
+  outline-offset: 3px;
+}

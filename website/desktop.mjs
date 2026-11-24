@@ -65,8 +65,15 @@ function syncRotation() {
 }
 syncRotation();
 motion.addEventListener('change', syncRotation);
-model.addEventListener('load', () => model.setAttribute('data-ready', ''));
-model.addEventListener('error', () => model.removeAttribute('data-ready'));
+const fallback = document.querySelector('.model-fallback');
+model.addEventListener('load', () => {
+  model.setAttribute('data-ready', '');
+  fallback?.setAttribute('hidden', '');
+});
+model.addEventListener('error', () => {
+  model.removeAttribute('data-ready');
+  fallback?.removeAttribute('hidden');
+});
 
 import('https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js')
   .catch((error) => console.warn('Nintendo 3DS viewer unavailable. The Figma illustration remains visible.', error));
