@@ -229,6 +229,15 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     if (!visible(layer) || !layer.size || layer.opacity === 0) return '';
     const id = nodeId(layer.guid);
     if (layout.original && id === layout.placeholderId) return '';
+    if (technicalOnly) {
+      const lower = ['2008:75', '2008:76', '2008:77', '2008:78', '2008:83', '2008:84', '2008:85', '2008:86'];
+      if (lower.includes(id)) layer = { ...layer, transform: { ...layer.transform, m12: layer.transform.m12 - 70 } };
+      if (id === '2008:87') {
+        const baseline = layer.derivedTextData?.baselines?.[0];
+        const center = baseline ? baseline.position.x + baseline.width / 2 : layer.size.x / 2;
+        layer = { ...layer, transform: { ...layer.transform, m02: 960 - center, m12: 810 } };
+      }
+    }
     const optionsMarkup = options.componentChild ? '' : ` data-figma-node="${id}"`;
     const action = interactions(layer).flatMap((event) => event.actions)
       .find((item) => item.navigationType === 'SCROLL_TO');
@@ -265,7 +274,13 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
       } else {
         contents = fills + inner + strokes;
       }
-      if (id === modelId && !layout.original) contents += renderModel(layer);
+      if (id === modelId && !layout.original) {
+        if (technicalOnly) {
+          // Preserve the old poster without distortion, cropped by 40 px at each vertical edge.
+          contents = `<g class="model-fallback"><svg width="780" height="620" viewBox="0 40 780 620" overflow="hidden">${contents}</svg></g>` +
+            renderModel({ size: { x: 780, y: 620 } }, false, true);
+        } else contents += renderModel(layer);
+      }
     }
     if (action) {
       const target = resolveScrollTarget(layout, layers, id, nodeId(action.transitionNodeID));
@@ -291,12 +306,12 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     return rendered;
   }
 
-  function renderModel(layer, original = false) {
+  function renderModel(layer, original = false, technical = false) {
     return `<foreignObject width="${layer.size.x}" height="${layer.size.y}">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot${original ? ' model-slot--original' : ''}">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot${original ? ' model-slot--original' : technical ? ' model-slot--technical' : ''}">
         <model-viewer id="console3d" src="./assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb"
           alt="Интерактивная модель Nintendo 3DS" camera-controls="" disable-pan=""
-          camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="32deg"
+          camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="${technical ? 28.5 : 32}deg"
           min-field-of-view="18deg" max-field-of-view="48deg" rotation-per-second="8deg"
           auto-rotate-delay="3000" exposure="0.65" shadow-intensity="0.7"
           interaction-prompt="none" loading="lazy"></model-viewer>

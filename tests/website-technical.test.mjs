@@ -60,3 +60,28 @@ test('rejects incorrect source, geometry or missing technical cards',()=>{
     card.visible=true;
   }
 });
+
+test('WEB-003 moves both lower cards with their content, centers the caption and shortens only the technical viewer', () => {
+  const original = fixture(true), development = fixture(false);
+  for (const id of ['2008:77', '2008:85']) development.layers.get(id).transform.m12 = 684;
+  for (const id of ['2008:73', '2008:81']) development.layers.get(id).transform.m12 = 288;
+  const caption = development.layers.get('2008:87');
+  caption.size = { x: 978, y: 27 };
+  caption.transform = { ...transform(855), m02: 559 };
+  caption.derivedTextData = { baselines: [{ position: { x: 0, y: 21.5 }, width: 680 }] };
+  const result = renderDesign(original, { technicalDesign: development });
+  for (const id of ['2008:77', '2008:85']) {
+    assert.ok(result.artwork.includes('data-figma-node="' + id + '" transform="matrix(1 0 0 1 0 614)"'));
+    assert.equal(development.layers.get(id).transform.m12, 684);
+  }
+  for (const id of ['2008:73', '2008:81']) {
+    assert.ok(result.artwork.includes('data-figma-node="' + id + '" transform="matrix(1 0 0 1 0 288)"'));
+  }
+  assert.ok(result.artwork.includes('data-figma-node="2008:87" transform="matrix(1 0 0 1 620 810)"'));
+  assert.match(result.artwork, /<foreignObject width="780" height="620">/);
+  assert.match(result.artwork, /class="model-fallback"><svg width="780" height="620" viewBox="0 40 780 620"/);
+  assert.match(result.artwork, /model-slot--technical/);
+  assert.match(result.artwork, /field-of-view="28.5deg"/);
+  assert.equal(result.height, 22205);
+  assert.equal(caption.transform.m12, 855);
+});

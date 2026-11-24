@@ -115,3 +115,6 @@ model-viewer:not([data-ready]) {
 [data-panel] g:has(> [data-panel-target]) > :not([data-panel-target]) .selectable-copy {
   pointer-events: none;
 }
+
+/* WEB-003: the loaded model has a transparent background; keep the offline poster until load. */
+.model-slot--technical model-viewer[data-ready] { background: transparent; }
