@@ -14,3 +14,6 @@ coverage/
 # Local game artwork: never commit cover scans or generated image files.
 artwork/source/
 artwork/ready/
+
+# Private local Figma input, decoded layers and visual QA evidence.
+.local/

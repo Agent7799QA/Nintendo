@@ -109,6 +109,29 @@ test("original document without Development-only signatures is rejected",()=>{
   assert.throws(()=>api.previewArtwork(plan,files),/REFUSED/);
 });
 
+test("import refuses to overwrite author edits that differ from the restoration plan",async()=>{
+  const {main,gal,api}=setup();
+  const cards=gal.children.filter(n=>n.name.startsWith("Game "));
+  const authored=cards.map((card,i)=>{
+    const title="Авторский заголовок "+(i+1);
+    const description="Описание автора · строка "+(i+1)+".\nСохранить перенос.";
+    card.children[2].characters=title;
+    card.children[3].characters=description;
+    return {title,description};
+  });
+
+  await assert.rejects(()=>api.importArtwork(plan,files),/Author text mismatch/);
+  assert.equal(main.height,24973);
+  assert.equal(gal.height,1390);
+  for(const [i,card] of cards.entries()){
+    assert.equal(card.children[2].characters,authored[i].title);
+    assert.equal(card.children[3].characters,authored[i].description);
+    assert.equal(card.children[0].fills[0].type,"SOLID");
+    assert.equal(card.children[1].visible,true);
+    assert.equal(card.height,522);
+  }
+});
+
 test("too-long author text refuses import before modifying any original card",async()=>{
   const {main,gal,api}=setup();
   const extended=JSON.parse(JSON.stringify(plan));

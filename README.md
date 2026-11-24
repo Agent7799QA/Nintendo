@@ -1,5 +1,9 @@
 # Nintendo 3DS — landing and local Figma tools
 
+The desktop GitHub Pages build uses the existing Nintendo 3DS — Development
+design. See [website/README.md](website/README.md) for local preview and
+release preparation. The Tilda instructions below cover the earlier integration.
+
 An educational Nintendo 3DS landing page for presentation to the instructor. The Figma design remains the editable source of truth; Tilda will be the final delivery platform.
 
 ## Project links

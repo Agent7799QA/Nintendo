@@ -5,9 +5,15 @@
   "description": "Local Figma Plugin API helper for Nintendo 3DS educational landing page",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check figma-plugin/code.js && node --test tests/*.test.mjs"
+    "check": "node --check figma-plugin/code.js && node --test tests/*.test.mjs",
+    "build:website": "node website/build.mjs"
   },
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "fflate": "0.8.3",
+    "fzstd": "0.1.1",
+    "kiwi-schema": "0.5.0"
   }
 }

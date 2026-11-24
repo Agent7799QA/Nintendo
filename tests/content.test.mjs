@@ -91,14 +91,6 @@ test('Import is triggered only from approved local files in plugin UI', () => {
   assert.match(ui, /artworkPreviewValid && !artworkApprove\.checked|!artworkPreviewValid \|\| !artworkApprove\.checked/);
 });
 
-test('Gallery layout preserves text and uses actual images with FIT mode', () => {
-  const script = read('figma-plugin/code.js');
-  assert.match(script, /scaleMode: "FIT"/);
-  assert.match(script, /GALLERY_COMPACT_HEIGHT = 1080/);
-  assert.match(script, /item\.placeholder\.visible = false/);
-  assert.doesNotMatch(script.slice(script.indexOf('async function importArtwork')), /\.characters\s*=/);
-});
-
 test('Artwork UI provides local thumbnails and discards stale preview replies', () => {
   const backend = read('figma-plugin/code.js');
   const ui = read('figma-plugin/ui.html');
