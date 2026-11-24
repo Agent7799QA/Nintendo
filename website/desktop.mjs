@@ -1,9 +1,14 @@
 for (const interaction of document.querySelectorAll('[data-initial]')) {
-  const states = new Map([...interaction.querySelectorAll(':scope > [data-state], :scope > g > [data-state]')]
+  // WEB-001: SVG clipping/effects may introduce arbitrarily deep wrappers.
+  // Exclude nested interactions and nested states owned by a child variant.
+  const states = new Map([...interaction.querySelectorAll('[data-state]')]
+    .filter((state) => state.closest('[data-initial]') === interaction &&
+      !interaction.contains(state.parentElement.closest('[data-state]')))
     .map((state) => [state.dataset.state, state]));
   const initial = interaction.dataset.initial;
   let committed = initial;
   let current = states.get(initial);
+  if (!current) continue;
 
   function show(id) {
     const next = states.get(id);
@@ -14,10 +19,10 @@ for (const interaction of document.querySelectorAll('[data-initial]')) {
   }
 
   function commit() {
-    const target = current.dataset.click || states.get(committed).dataset.hover;
+    const target = current.dataset.click || states.get(committed)?.dataset.hover;
     if (!target) return;
-    const clickTarget = current.dataset.click || states.get(target).dataset.click;
-    if (!clickTarget) return;
+    const clickTarget = current.dataset.click || states.get(target)?.dataset.click;
+    if (!states.has(clickTarget)) return;
     committed = clickTarget;
     show(committed);
     if (interaction.hasAttribute('aria-expanded')) {

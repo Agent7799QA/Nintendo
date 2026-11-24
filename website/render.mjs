@@ -193,11 +193,13 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
 
   function onlineVariants(layer, options) {
     const selected = layers.get(nodeId(layer.symbolData.symbolID));
-    const componentSet = children.get(nodeId(selected.parentIndex.guid));
-    return componentSet.filter((component) => component.type === 'SYMBOL').map((component) => {
+    const componentSet = children.get(nodeId(selected.parentIndex.guid)).filter((component) => component.type === 'SYMBOL');
+    const panelTargets = new Set(componentSet.map((component) => nodeId(component.guid)));
+    const panelOptions = { ...options, panelTargets };
+    return componentSet.map((component) => {
       const selectedState = component === selected;
-      const contents = selectedState ? instanceChildren(layer, options)
-        : renderChildren(component, { ...options, componentChild: true, overrides: [] });
+      const contents = selectedState ? instanceChildren(layer, panelOptions)
+        : renderChildren(component, { ...panelOptions, componentChild: true, overrides: [] });
       return `<g data-panel-state="${nodeId(component.guid)}"${selectedState ? '' : ' hidden=""'}>${contents}</g>`;
     }).join('');
   }
@@ -233,8 +235,11 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     const componentId = nodeId(layer.symbolData?.symbolID);
     const ownVariant = componentId && interactions(layer).flatMap((event) => event.actions).some((item) =>
       item.navigationType === 'SWAP_STATE' && sameComponentSet(componentId, nodeId(item.transitionNodeID)));
-    const clickSwap = (events) => events.filter((event) => !event.isDeleted && event.event?.interactionType === 'ON_CLICK')
-      .flatMap((event) => event.actions)
+    // WEB-002: two Original tab overrides specify a destination but omit the trigger.
+    // Restore a click only for a swap to a known state of this online panel.
+    const clickSwap = (events) => events.filter((event) => !event.isDeleted)
+      .flatMap((event) => (event.actions ?? []).filter((item) => event.event?.interactionType === 'ON_CLICK' ||
+        (event.event?.interactionType == null && options.panelTargets?.has(nodeId(item.transitionNodeID)))))
       .find((item) => item.navigationType === 'SWAP_STATE' && !sameComponentSet(
         componentId, nodeId(item.transitionNodeID)));
     const nestedClick = ownVariant && (options.overrides ?? []).flatMap((item) => item.prototypeInteractions ?? []);

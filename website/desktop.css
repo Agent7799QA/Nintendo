@@ -110,3 +110,8 @@ model-viewer:not([data-ready]) {
   outline: 3px solid #0a7388;
   outline-offset: 3px;
 }
+
+/* WEB-002: separate transparent text overlays in the tab strip must not steal clicks. */
+[data-panel] g:has(> [data-panel-target]) > :not([data-panel-target]) .selectable-copy {
+  pointer-events: none;
+}
