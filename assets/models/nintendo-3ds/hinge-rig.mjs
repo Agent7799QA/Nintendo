@@ -1,8 +1,9 @@
 // Hinge prototype: immutable accepted GLB -> local rigged copy.
-// All distances use glTF metres. This is a provisional axis; rear collision QA is pending.
+// All distances use glTF metres. Section-sampled clearance is tested separately.
 const OPEN_DEG=109;
 const OLD_AXIS=[0,.0046,-.0318];
 const CLOSED_OFFSET=[0,.0100,-.00185];
+const OPEN_OFFSET=[0,.004,-.006];
 function readGlb(bytes) {
   const d = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (d.getUint32(0,true)!==0x46546c67 || d.getUint32(4,true)!==2 || d.getUint32(8,true)!==bytes.length) throw Error('Expected GLB v2');
@@ -29,7 +30,8 @@ function writeGlb(json,bin) {
 
 function correctedAxis() {
   const angle=OPEN_DEG*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),det=2*(1-c);
-  const dy=CLOSED_OFFSET[1],dz=CLOSED_OFFSET[2];
+  const dy=CLOSED_OFFSET[1]-(c*OPEN_OFFSET[1]-s*OPEN_OFFSET[2]);
+  const dz=CLOSED_OFFSET[2]-(s*OPEN_OFFSET[1]+c*OPEN_OFFSET[2]);
   return [0,OLD_AXIS[1]+((1-c)*dy-s*dz)/det,OLD_AXIS[2]+(s*dy+(1-c)*dz)/det];
 }
 
@@ -52,7 +54,7 @@ function rigHinge(bytes) {
   const axis=correctedAxis(),shift=axis.map((x,i)=>x-OLD_AXIS[i]);
   const pivot=json.nodes.length,offset=pivot+1,barrels=pivot+2;
   json.nodes.push({name:'lid_hinge_pivot',translation:axis,rotation:[0,0,0,1],children:[offset]},
-    {name:'lid_open_pose_offset',translation:axis.map(x=>-x),children:lid},
+    {name:'lid_open_pose_offset',translation:axis.map((x,i)=>OPEN_OFFSET[i]-x),children:lid},
     {name:'hinge_fixed_barrels',translation:shift,children:hinge});
   const moved=new Set([...lid,...hinge]);
   root.children=root.children.filter(i=>!moved.has(i)).concat([pivot,barrels]);
@@ -81,7 +83,7 @@ function auditHinge(original,rigged) {
   const src=readGlb(original),out=readGlb(rigged),g=out.json;
   const pivot=g.nodes.find(n=>n.name==='lid_hinge_pivot'),offset=g.nodes.find(n=>n.name==='lid_open_pose_offset');
   if(!pivot||!offset)throw Error('Missing pivot');
-  const axis=pivot.translation;
+  const axis=pivot.translation,openOffset=axis.map((x,i)=>x+offset.translation[i]);
   const lid=offset.children.map(i=>({name:g.nodes[i].name,points:positions(g,out.bin,g.nodes[i])}));
   const base=g.nodes.slice(1,82).filter(n=>n.mesh!==undefined);
   const frontLimit=-.024;
@@ -91,10 +93,10 @@ function auditHinge(original,rigged) {
   for(let deg=0;deg<=OPEN_DEG;deg++){
     const a=(OPEN_DEG-deg)*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
     for(const l of lid)for(const p of l.points){
-      const dy=p[1]-axis[1],dz=p[2]-axis[2],y=axis[1]+c*dy-s*dz,z=axis[2]+s*dy+c*dz;
+      const dy=p[1]+openOffset[1]-axis[1],dz=p[2]+openOffset[2]-axis[2],y=axis[1]+c*dy-s*dz,z=axis[2]+s*dy+c*dz;
       if(z>frontLimit&&z<=.037)frontMin=Math.min(frontMin,y);
       if(deg===0){closedMin=Math.min(closedMin,y);closedMax=Math.max(closedMax,y);closedZMin=Math.min(closedZMin,z);closedZMax=Math.max(closedZMax,z)}
-      if(deg===OPEN_DEG)openError=Math.max(openError,Math.abs(y-p[1]),Math.abs(z-p[2]));
+      if(deg===OPEN_DEG)openError=Math.max(openError,Math.abs(y-p[1]-OPEN_OFFSET[1]),Math.abs(z-p[2]-OPEN_OFFSET[2]));
     }
   }
   const sourceBinPreserved=src.bin.every((v,i)=>out.bin[i]===v);
@@ -106,6 +108,6 @@ function auditHinge(original,rigged) {
   const animation=g.animations[0],rotation=g.accessors[animation.samplers[0].output];
   const bv=g.bufferViews[rotation.bufferView],v=new DataView(out.bin.buffer,out.bin.byteOffset,out.bin.byteLength);
   const lastQ=Array.from({length:4},(_,i)=>v.getFloat32(bv.byteOffset+16+i*4,true));
-  return {meshes:g.meshes.length,lidParts:lid.length,sourceBinPreserved,meshMetadataPreserved,allOriginalNodesReachable,animation:animation.name,animationTarget:g.nodes[animation.channels[0].target.node].name,closedRotationDeg:2*Math.atan2(lastQ[0],lastQ[3])*180/Math.PI,openPoseMaxErrorM:openError,frontRegionClearanceMm:(frontMin-baseMax)*1000,closedLidMinYmm:closedMin*1000,closedLidMaxYmm:closedMax*1000,closedZBoundsMm:[closedZMin*1000,closedZMax*1000]};
+  return {meshes:g.meshes.length,lidParts:lid.length,sourceBinPreserved,meshMetadataPreserved,allOriginalNodesReachable,animation:animation.name,animationTarget:g.nodes[animation.channels[0].target.node].name,closedRotationDeg:2*Math.atan2(lastQ[0],lastQ[3])*180/Math.PI,openPoseOffsetMm:openOffset.map(x=>x*1000),openPoseMaxErrorM:openError,frontRegionClearanceMm:(frontMin-baseMax)*1000,closedLidMinYmm:closedMin*1000,closedLidMaxYmm:closedMax*1000,closedZBoundsMm:[closedZMin*1000,closedZMax*1000]};
 }
-export { OPEN_DEG, OLD_AXIS, correctedAxis, readGlb, rigHinge, auditHinge };
+export { OPEN_DEG, OPEN_OFFSET, OLD_AXIS, correctedAxis, readGlb, rigHinge, auditHinge };
