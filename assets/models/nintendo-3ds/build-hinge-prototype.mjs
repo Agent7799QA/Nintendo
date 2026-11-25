@@ -1,0 +1,16 @@
+import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { rigHinge, auditHinge } from './hinge-rig.mjs';
+const root=resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const source=resolve(root,'assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb');
+const output=resolve(root,'.local/interactive-3ds');
+const bytes=await readFile(source);
+const rig=rigHinge(bytes);
+const audit=auditHinge(bytes,rig.bytes);
+if(!audit.sourceBinPreserved||!audit.meshMetadataPreserved||!audit.allOriginalNodesReachable||audit.frontRegionClearanceMm<=0||Math.abs(audit.closedRotationDeg-109)>.0001||audit.openPoseMaxErrorM>1e-8)throw Error(JSON.stringify(audit));
+await mkdir(output,{recursive:true});
+await writeFile(resolve(output,'Nintendo3DS_CleanInteractive.glb'),rig.bytes);
+await writeFile(resolve(output,'hinge-preview.html'),await readFile(new URL('./hinge-preview.html',import.meta.url)));
+await writeFile(resolve(output,'hinge-report.json'),JSON.stringify({axis:rig.axis,shift:rig.shift,...audit},null,2)+'\n');
+console.log(JSON.stringify({output,axis:rig.axis,...audit},null,2));
