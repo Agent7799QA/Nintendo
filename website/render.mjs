@@ -1,5 +1,5 @@
 import { inverse, matrix, nodeId, number, svgPath, xml } from './figma.mjs';
-import { selectLayout, transformedBounds, resolveScrollTarget } from './layout.mjs';
+import { historyStates, onlineNavbarId, onlineTabs, resolveScrollTarget, selectLayout } from './layout.mjs';
 
 const color = ({ r, g, b }) => `rgb(${[r, g, b].map((v) => Math.round(v * 255)).join(' ')})`;
 const paintOpacity = (paint) => number((paint.opacity ?? 1) * (paint.color?.a ?? 1));
@@ -7,14 +7,16 @@ const visible = (item) => item.visible !== false;
 const suffix = (id) => id.replace(':', '-');
 const route = (id) => `figma-${suffix(id)}`;
 const interactions = (layer) => (layer.prototypeInteractions ?? []).filter((event) => !event.isDeleted);
+const glyphKey = (index) => `glyph-${index}`;
+const panelId = (id) => `online-${suffix(id)}`;
+const tabId = (id) => `online-tab-${suffix(id)}`;
+const isOnlineNavbar = (layer) => nodeId(layer.symbolData?.symbolID) === onlineNavbarId;
+const blendClasses = { DARKEN: 'darken', LINEAR_BURN: 'linear-burn', SCREEN: 'screen' };
 
-export function renderDesign(design, { technicalDesign, technicalOnly = false, placement } = {}) {
+export function renderDesign(design) {
   const { layers, children, archive, blobs } = design;
   const layout = selectLayout(design);
   const { root, rootId, navbarId, modelId, onlinePanelId } = layout;
-  if (technicalOnly && (layout.original || !placement)) throw new Error('Expected the previous Development technical frame and target placement.');
-  const namespace = technicalOnly ? 'technical-' : '';
-  const glyphKey = (index) => `${namespace}glyph-${index}`;
   const assets = new Map();
   const definitions = new Map();
   const paths = new Map();
@@ -22,7 +24,7 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
   let sequence = 0;
 
   function definition(prefix, content) {
-    const id = `${namespace}${prefix}-${++sequence}`;
+    const id = `${prefix}-${++sequence}`;
     definitions.set(id, content(id));
     return id;
   }
@@ -65,8 +67,8 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     if (!['FIT', 'FILL', 'STRETCH'].includes(mode)) {
       throw new Error(`Unsupported image mode ${mode}: ${layer.name}`);
     }
-    const blend = paint.blendMode === 'DARKEN' ? ' class="darken"' : '';
-    return `<g${blend} clip-path="url(#${shape})"><image width="${width}" height="${height}" href="${imageAsset(paint)}" preserveAspectRatio="${fit}" opacity="${paintOpacity(paint)}" transform="${placement}"/></g>`;
+    const blend = blendClasses[paint.blendMode] ?? '';
+    return `<g class="${blend}" clip-path="url(#${shape})"><image width="${width}" height="${height}" href="${imageAsset(paint)}" preserveAspectRatio="${fit}" opacity="${paintOpacity(paint)}" transform="${placement}"/></g>`;
   }
 
   function renderPaints(layer, paints, geometry) {
@@ -92,6 +94,8 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     const { glyphs, baselines } = layer.derivedTextData;
     const formatted = new Map((styleOverrideTable ?? []).map((style) => [style.styleID, style]));
     const primary = layer.fillPaints?.find(visible);
+    if (!paintOpacity(primary ?? {}) && ![...formatted.values()].some((style) =>
+      style.fillPaints?.some((paint) => visible(paint) && paintOpacity(paint)))) return '';
     const marks = glyphs.map(({ commandsBlob, position, fontSize, firstCharacter, rotation }) => {
       const id = glyphKey(commandsBlob);
       const outline = path(commandsBlob);
@@ -115,6 +119,14 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
   function withEffects(layer, content) {
     const effects = layer.effects?.filter(visible) ?? [];
     if (!effects.length || !content) return content;
+    // Grain stays inside the source artwork. Blur and shadows need only a small margin.
+    const padding = effects.reduce((total, effect) => {
+      if (effect.type === 'GRAIN' || effect.type === 'INNER_SHADOW') return total;
+      const offset = effect.type === 'DROP_SHADOW' ? effect.offset : null;
+      return total + Math.ceil(1.5 * effect.radius + Math.max(Math.abs(offset?.x ?? 0), Math.abs(offset?.y ?? 0)));
+    }, 0);
+    const x = number(100 * padding / Math.max(layer.size.x, 1));
+    const y = number(100 * padding / Math.max(layer.size.y, 1));
     const filter = definition('effect', (id) => {
       const steps = effects.map((effect, index) => {
         const input = index ? `effect${index - 1}` : 'SourceGraphic';
@@ -136,76 +148,87 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
         if (effect.type !== 'INNER_SHADOW') throw new Error(`Unsupported effect ${effect.type}`);
         return `<feOffset in="SourceAlpha" dx="${x}" dy="${y}"/><feGaussianBlur stdDeviation="${blur}" result="shadowBlur"/><feComposite in="SourceAlpha" in2="shadowBlur" operator="out" result="shadowMask"/><feFlood flood-color="${fill}" flood-opacity="${alpha}"/><feComposite in2="shadowMask" operator="in"/><feComposite in2="${input}" operator="over" result="${result}"/>`;
       }).join('');
-      return `<filter id="${id}" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">${steps}</filter>`;
+      return `<filter id="${id}" x="${-x}%" y="${-y}%" width="${100 + 2 * x}%" height="${100 + 2 * y}%" color-interpolation-filters="sRGB">${steps}</filter>`;
     });
     return `<g filter="url(#${filter})">${content}</g>`;
   }
 
-  function instanceChildren(layer, options) {
+  function instanceChildren(layer, options, filter) {
     const componentId = nodeId(layer.symbolData.symbolID);
     if (!layers.has(componentId)) throw new Error(`Missing local component: ${layer.name}`);
-    const symbolOverrides = layer.symbolData.symbolOverrides ?? [];
-    const derivedOverrides = layer.derivedSymbolData ?? [];
-
-    const overrides = [...(options.overrides ?? []), ...symbolOverrides, ...derivedOverrides];
-    return renderChildren(layers.get(componentId), {
-      ...options, componentChild: true, overrides, componentLabel: buttonLabel(layer),
-    });
+    const overrides = [...(layer.symbolData.symbolOverrides ?? []),
+      ...(layer.derivedSymbolData ?? []), ...(options.overrides ?? [])];
+    return renderChildren(layers.get(componentId), { ...options, componentChild: true, overrides }, filter);
   }
 
-  function variantSet(layer, options) {
-    const defaultId = nodeId(layer.symbolData.symbolID);
-    const reachable = new Map([[defaultId, layers.get(defaultId)]]);
-    const states = new Map();
-    const queue = [defaultId];
-    while (queue.length) {
-      const id = queue.pop();
-      const component = reachable.get(id);
-      if (!component) throw new Error(`Missing variant ${id}`);
-      const events = interactions(id === defaultId ? layer : component);
-      const transitions = {};
-      for (const event of events) {
-        const action = event.actions.find((item) => item.navigationType === 'SWAP_STATE');
-        if (!action || !sameComponentSet(id, nodeId(action.transitionNodeID))) continue;
-        const target = nodeId(action.transitionNodeID);
-        transitions[event.event?.interactionType] = target;
-        if (!reachable.has(target)) {
-          reachable.set(target, layers.get(target));
-          queue.push(target);
-        }
-      }
-      states.set(id, transitions);
-    }
-    const markup = [...reachable].map(([id, component]) => {
-      const state = states.get(id);
-      const contents = id === defaultId ? instanceChildren(layer, options)
-        : renderChildren(component, { ...options, componentChild: true, overrides: [] });
-      return `<g data-state="${id}"${id === defaultId ? '' : ' hidden=""'} data-hover="${state.ON_HOVER ?? ''}" data-click="${state.ON_CLICK ?? ''}">${contents}</g>`;
-    }).join('');
-    return markup;
+  function swapTarget(layer, type) {
+    if (!layer) return undefined;
+    const eventAction = (node) => interactions(node).filter((event) => event.event?.interactionType === type)
+      .flatMap((event) => event.actions).find((action) => action.navigationType === 'SWAP_STATE');
+    const action = eventAction(layer) ?? (children.get(nodeId(layer.guid)) ?? []).map(eventAction).find(Boolean);
+    return layers.get(nodeId(action?.transitionNodeID));
   }
 
-  function sameComponentSet(left, right) {
-    const a = layers.get(left)?.parentIndex?.guid;
-    const b = layers.get(right)?.parentIndex?.guid;
-    return a && b && nodeId(a) === nodeId(b);
+  function variantArt(component, phase, options) {
+    return `<g data-visual="${phase}">${renderChildren(component, {
+      ...options, componentChild: true, overrides: [],
+    })}</g>`;
+  }
+
+  function controlArt(layer, options) {
+    const base = layers.get(nodeId(layer.symbolData?.symbolID));
+    const hover = swapTarget(layer, 'ON_HOVER') ?? swapTarget(base, 'ON_HOVER');
+    const pressed = swapTarget(hover, 'ON_PRESS');
+    if (!hover || !pressed) throw new Error(`Missing control states: ${layer.name}`);
+    const normal = `<g data-visual="base">${instanceChildren(layer, options)}</g>`;
+    return normal + variantArt(hover, 'hover', options) + variantArt(pressed, 'pressed', options);
+  }
+
+  function historyArt(layer, options, [collapsedId, collapsedHoverId]) {
+    const expandedHover = swapTarget(layer, 'ON_HOVER');
+    const compact = layers.get(collapsedId);
+    const compactHover = layers.get(collapsedHoverId);
+    if (!expandedHover || !compact || !compactHover) throw new Error(`Missing history states: ${layer.name}`);
+    const bodyId = `history-${suffix(nodeId(layer.guid))}`;
+    const component = layers.get(nodeId(layer.symbolData.symbolID));
+    const heading = (children.get(nodeId(component.guid)) ?? [])
+      .filter((child) => child.type === 'FRAME')
+      .flatMap((child) => children.get(nodeId(child.guid)) ?? [])
+      .find((child) => child.type === 'TEXT')?.textData.characters;
+    return `<g data-history="" data-expanded="true">
+      <g id="${bodyId}" data-history-expanded="">
+        <rect width="${layer.size.x}" height="${layer.size.y}" fill="transparent" aria-hidden="true"/>
+        <g data-visual="base">${instanceChildren(layer, options)}</g>
+        ${variantArt(expandedHover, 'hover', options)}
+      </g>
+      <g data-history-collapsed="" aria-hidden="true">
+        ${variantArt(compact, 'base', options)}
+        ${variantArt(compactHover, 'hover', options)}
+      </g>
+      <g data-history-button="" role="button" tabindex="0" aria-controls="${bodyId}"
+        aria-label="${xml(heading ?? layer.name)}" aria-expanded="true">
+        <rect width="${compact.size.x}" height="${compact.size.y}" fill="transparent"/>
+      </g>
+    </g>`;
   }
 
   function onlineVariants(layer, options) {
-    const selected = layers.get(nodeId(layer.symbolData.symbolID));
-    const componentSet = children.get(nodeId(selected.parentIndex.guid)).filter((component) => component.type === 'SYMBOL');
-    const panelTargets = new Set(componentSet.map((component) => nodeId(component.guid)));
-    const panelOptions = { ...options, panelTargets };
-    return componentSet.map((component) => {
-      const selectedState = component === selected;
-      const contents = selectedState ? instanceChildren(layer, panelOptions)
-        : renderChildren(component, { ...panelOptions, componentChild: true, overrides: [] });
-      return `<g data-panel-state="${nodeId(component.guid)}"${selectedState ? '' : ' hidden=""'}>${contents}</g>`;
+    const selected = nodeId(layer.symbolData.symbolID);
+    const panelContents = (child) => !isOnlineNavbar(child);
+    const panels = [...onlineTabs.values()].map((id) => {
+      const component = layers.get(id);
+      const active = id === selected;
+      const contents = active ? instanceChildren(layer, options, panelContents)
+        : renderChildren(component, { ...options, componentChild: true, overrides: [] }, panelContents);
+      return `<g id="${panelId(id)}" role="tabpanel" aria-labelledby="${tabId(id)}"
+        data-panel-state="${id}"${active ? '' : ' hidden=""'}>${contents}</g>`;
     }).join('');
+    const nav = instanceChildren(layer, { ...options, activePanel: selected }, isOnlineNavbar);
+    return panels + nav;
   }
 
-  function renderChildren(layer, options = {}) {
-    return (children.get(nodeId(layer.guid)) ?? []).map((child) => {
+  function renderChildren(layer, options = {}, filter = () => true) {
+    return (children.get(nodeId(layer.guid)) ?? []).filter(filter).map((child) => {
       const key = nodeId(child.overrideKey ?? child.guid);
       const matching = (options.overrides ?? [])
         .filter(({ guidPath }) => nodeId(guidPath.guids[0]) === key);
@@ -218,8 +241,6 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
   }
 
   function buttonLabel(layer) {
-    const historyLabel = layout.historyPoints.get(nodeId(layer.guid));
-    if (historyLabel) return historyLabel;
     const component = layers.get(nodeId(layer.symbolData?.symbolID)) ?? layer;
     const child = (children.get(nodeId(component.guid)) ?? []).find((item) => item.type === 'TEXT');
     return (child?.textData.characters ?? layer.textData?.characters ?? layer.name).replace(/\s+/g, ' ').trim();
@@ -228,135 +249,81 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
   function renderLayer(layer, options = {}) {
     if (!visible(layer) || !layer.size || layer.opacity === 0) return '';
     const id = nodeId(layer.guid);
-    if (layout.original && id === layout.placeholderId) return '';
-    if (technicalOnly) {
-      const lower = ['2008:75', '2008:76', '2008:77', '2008:78', '2008:83', '2008:84', '2008:85', '2008:86'];
-      if (lower.includes(id)) layer = { ...layer, transform: { ...layer.transform, m12: layer.transform.m12 - 70 } };
-      if (id === '2008:87') {
-        const baseline = layer.derivedTextData?.baselines?.[0];
-        const center = baseline ? baseline.position.x + baseline.width / 2 : layer.size.x / 2;
-        layer = { ...layer, transform: { ...layer.transform, m02: 960 - center, m12: 810 } };
-      }
-    }
-    const optionsMarkup = options.componentChild ? '' : ` data-figma-node="${id}"`;
     const action = interactions(layer).flatMap((event) => event.actions)
       .find((item) => item.navigationType === 'SCROLL_TO');
     const componentId = nodeId(layer.symbolData?.symbolID);
-    const ownVariant = componentId && interactions(layer).flatMap((event) => event.actions).some((item) =>
-      item.navigationType === 'SWAP_STATE' && sameComponentSet(componentId, nodeId(item.transitionNodeID)));
-    // WEB-002: two Original tab overrides specify a destination but omit the trigger.
-    // Restore a click only for a swap to a known state of this online panel.
-    const clickSwap = (events) => events.filter((event) => !event.isDeleted)
-      .flatMap((event) => (event.actions ?? []).filter((item) => event.event?.interactionType === 'ON_CLICK' ||
-        (event.event?.interactionType == null && options.panelTargets?.has(nodeId(item.transitionNodeID)))))
-      .find((item) => item.navigationType === 'SWAP_STATE' && !sameComponentSet(
-        componentId, nodeId(item.transitionNodeID)));
-    const nestedClick = ownVariant && (options.overrides ?? []).flatMap((item) => item.prototypeInteractions ?? []);
-    const delegatedSwap = nestedClick && clickSwap(nestedClick);
-    const swap = options.suppressPanelTarget ? undefined : clickSwap(interactions(layer)) ?? delegatedSwap;
-    let contents = '';
-    if (layer.type === 'TEXT') {
+    const history = historyStates.get(id);
+    const tab = options.activePanel && onlineTabs.get(id);
+    const navigationLink = action && componentId;
+    const hitArea = `<rect width="${layer.size.x}" height="${layer.size.y}" fill="transparent" aria-hidden="true"/>`;
+    let attributes = options.componentChild ? '' : ` data-figma-node="${id}"`;
+    const blend = blendClasses[layer.blendMode];
+    if (blend) attributes += ` class="${blend}"`;
+    let contents;
+    if (id === modelId) {
+      contents = renderModel(layer);
+    } else if (layer.type === 'TEXT') {
       contents = renderText(layer);
     } else {
       const fills = renderPaints(layer, layer.fillPaints, layer.fillGeometry);
       const strokes = renderPaints(layer, layer.strokePaints, layer.strokeGeometry);
-      let inner = '';
-      if (layer.type === 'INSTANCE') {
-        if (id === onlinePanelId) inner = onlineVariants(layer, options);
-        else if (ownVariant) inner = variantSet(layer, {
-          ...options, suppressPanelTarget: options.suppressPanelTarget || Boolean(delegatedSwap),
-        });
-        else inner = instanceChildren(layer, options);
-      } else inner = renderChildren(layer, options);
+      let inner;
+      if (layer.type !== 'INSTANCE') {
+        inner = renderChildren(layer, options);
+      } else if (id === onlinePanelId) {
+        attributes += ' data-panel=""';
+        inner = onlineVariants(layer, options);
+      } else if (history) {
+        inner = historyArt(layer, options, history);
+      } else if (tab || navigationLink) {
+        inner = controlArt(layer, options);
+      } else {
+        inner = instanceChildren(layer, options);
+      }
+      if (componentId === onlineNavbarId && options.activePanel) {
+        attributes += ' role="tablist" aria-label="Онлайн-сервисы"';
+      }
       if (inner && layer.frameMaskDisabled === false && layer.size.x > 0 && layer.size.y > 0) {
         const clip = definition('frame', (name) => `<clipPath id="${name}"><rect width="${layer.size.x}" height="${layer.size.y}" rx="${layer.cornerRadius ?? 0}"/></clipPath>`);
         contents = `<g clip-path="url(#${clip})">${fills}${inner}</g>${strokes}`;
       } else {
         contents = fills + inner + strokes;
       }
-      if (id === modelId && !layout.original) {
-        if (technicalOnly) {
-          // Preserve the old poster without distortion, cropped by 40 px at each vertical edge.
-          contents = `<g class="model-fallback"><svg width="780" height="620" viewBox="0 40 780 620" overflow="hidden">${contents}</svg></g>` +
-            renderModel({ size: { x: 780, y: 620 } }, false, true);
-        } else contents += renderModel(layer);
-      }
     }
     if (action) {
       const target = resolveScrollTarget(layout, layers, id, nodeId(action.transitionNodeID));
       anchors.add(target);
-      contents = `<a href="#${route(target)}"><rect width="${layer.size.x}" height="${layer.size.y}" fill="transparent"/>${contents}</a>`;
+      contents = `<a href="#${route(target)}" aria-label="${xml(buttonLabel(layer))}"${navigationLink ? ' data-visual-control=""' : ''}>${hitArea}${contents}</a>`;
     }
-    let attributes = '';
-    if (swap || ownVariant) {
-      const clickable = nodeId(swap?.transitionNodeID);
-      const historyPoint = layout.historyPoints.has(id);
-      const size = historyPoint ? { x: 65, y: 72 } : layer.size;
-      const label = layer.type === 'ROUNDED_RECTANGLE' ? options.componentLabel : buttonLabel(layer);
-      attributes = ` class="variant"${historyPoint || swap ? ` role="button" tabindex="0" aria-label="${xml(label ?? layer.name)}"` : ''}${historyPoint ? ` aria-expanded="${layer.size.x > 65}" data-expanded-initial="${layer.size.x > 65}"` : ''}${ownVariant ? ` data-initial="${componentId}"` : ''}${clickable ? ` data-panel-target="${clickable}"` : ''}`;
-      contents = `<rect width="${size.x}" height="${size.y}" fill="transparent" aria-hidden="true"/>${contents}`;
+    if (tab) {
+      const selected = tab === options.activePanel;
+      attributes += ` id="${tabId(tab)}" role="tab" data-visual-control="" data-panel-target="${tab}"
+        aria-selected="${selected}" aria-controls="${panelId(tab)}"
+        aria-label="${xml(buttonLabel(layer))}" tabindex="${selected ? 0 : -1}"`;
+      contents = hitArea + contents;
     }
-    if (id === onlinePanelId) attributes += ' data-panel=""';
-    if (layer.blendMode === 'LINEAR_BURN') attributes += ' class="linear-burn"';
-    const rendered = `<g${optionsMarkup}${attributes} transform="${matrix(layer.transform)}" opacity="${number(layer.opacity ?? 1)}">${withEffects(layer, contents)}</g>`;
-    if (layout.original && id === modelId) {
-      const bounds = transformedBounds(layer);
-      return `<g class="model-fallback">${rendered}</g><g transform="translate(${number(bounds.x)} ${number(bounds.y)})">${renderModel({ size: { x: bounds.width, y: bounds.height } }, true)}</g>`;
-    }
-    return rendered;
+    return `<g${attributes} transform="${matrix(layer.transform)}" opacity="${number(layer.opacity ?? 1)}">${withEffects(layer, contents)}</g>`;
   }
 
-  function renderModel(layer, original = false, technical = false) {
+  function renderModel(layer) {
     return `<foreignObject width="${layer.size.x}" height="${layer.size.y}">
-      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot${original ? ' model-slot--original' : technical ? ' model-slot--technical' : ''}">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="model-slot">
         <model-viewer id="console3d" src="./assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb"
           alt="Интерактивная модель Nintendo 3DS" camera-controls="" disable-pan=""
-          camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="${technical ? 28.5 : 32}deg"
+          camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" field-of-view="32deg"
           min-field-of-view="18deg" max-field-of-view="48deg" rotation-per-second="8deg"
           auto-rotate-delay="3000" exposure="0.65" shadow-intensity="0.7"
-          interaction-prompt="none" loading="lazy"></model-viewer>
+          interaction-prompt="none" loading="lazy" touch-action="pan-y"></model-viewer>
+        <p data-model-status="" role="status" hidden="">Не удалось загрузить 3D-модель.</p>
       </div>
     </foreignObject>`;
   }
 
-  if (technicalOnly) {
-    const section = layers.get('64:155');
-    if (section.name !== 'тех строение' || section.size.x !== placement.size.x || section.size.y !== placement.size.y) {
-      throw new Error('Technical frame geometry does not match the Original slot.');
-    }
-    const requiredCards = [
-      ['2008:73', 'Верхний экран'], ['2008:77', 'Circle Pad'],
-      ['2008:81', 'Регулятор 3D'], ['2008:85', 'Нижний экран'],
-    ];
-    for (const [id, label] of requiredCards) {
-      const card = layers.get(id);
-      if (card?.name !== label || card.textData?.characters !== label || !visible(card) ||
-          nodeId(card.parentIndex?.guid) !== '64:155') {
-        throw new Error(`Missing previous technical card: ${label}`);
-      }
-    }
-    const artwork = renderLayer({ ...section, transform: placement.transform });
-    if (anchors.size) throw new Error('Unexpected external navigation in the previous technical section.');
-    return { artwork, assets, defs: [...definitions.values()].join('\n') };
-  }
-  let replacement;
-  if (technicalDesign) {
-    if (!layout.original) throw new Error('The combined build requires Original as the primary source.');
-    const target = layers.get('64:155');
-    replacement = renderDesign(technicalDesign, { technicalOnly: true, placement: target });
-  }
   const navbar = layers.get(navbarId);
   const stickyNavbar = navbar?.scrollBehavior === 'STICKY_SCROLLS';
-  let artwork = (children.get(rootId) ?? [])
+  const artwork = (children.get(rootId) ?? [])
     .filter((layer) => !stickyNavbar || nodeId(layer.guid) !== navbarId)
-    .map((layer) => replacement && nodeId(layer.guid) === '64:155' ? replacement.artwork : renderLayer(layer)).join('\n');
-  if (replacement) for (const [path, bytes] of replacement.assets) assets.set(path, bytes);
-  if (layout.footer) {
-    const clip = definition('desktop', (id) => `<clipPath id="${id}"><rect width="${root.size.x}" height="${root.size.y}"/></clipPath>`);
-    artwork = `<g clip-path="url(#${clip})">${artwork}</g>` + renderLayer({
-      ...layout.footer, transform: { m00: 1, m01: 0, m02: 0, m10: 0, m11: 1, m12: root.size.y },
-    });
-  }
+    .map((layer) => renderLayer(layer)).join('\n');
   const toolbar = stickyNavbar ? {
     artwork: renderLayer(navbar),
     height: navbar.size.y,
@@ -371,5 +338,5 @@ export function renderDesign(design, { technicalDesign, technicalOnly = false, p
     if (!layer) throw new Error(`Navigation target outside desktop: ${id}`);
     return `<span id="${route(id)}" class="section-anchor" style="top:${number(offset / layout.height * 100)}%" tabindex="-1"></span>`;
   }).join('');
-  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n') + (replacement?.defs ?? ''), width: root.size.x, height: layout.height };
+  return { artwork, anchorMarkup, assets, toolbar, defs: [...definitions.values()].join('\n'), width: root.size.x, height: layout.height };
 }

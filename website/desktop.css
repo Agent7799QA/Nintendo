@@ -2,18 +2,26 @@ html {
   background: white;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   margin: 0;
 }
 
 .desktop {
+  --toolbar-height: clamp(24px, 2.34375vw, 45px);
   position: relative;
   min-width: 1024px;
   max-width: 1920px;
   margin-inline: auto;
 }
 
-.artboard {
+.artboard,
+.sticky-toolbar svg {
   display: block;
   width: 100%;
   height: auto;
@@ -27,10 +35,8 @@ body {
   pointer-events: none;
 }
 
-.sticky-toolbar svg {
-  display: block;
-  width: 100%;
-  height: auto;
+.sticky-toolbar svg a {
+  pointer-events: auto;
 }
 
 .darken {
@@ -42,9 +48,14 @@ body {
   mix-blend-mode: plus-darker;
 }
 
+.screen {
+  mix-blend-mode: screen;
+}
+
 .section-anchor {
   position: absolute;
   left: 0;
+  scroll-margin-top: var(--toolbar-height);
 }
 
 .selectable-copy {
@@ -57,64 +68,63 @@ body {
   background: #cef2ff;
 }
 
-.variant {
+[data-visual-control],
+[data-history-button],
+[data-history-expanded] {
   cursor: pointer;
 }
 
-[data-state][hidden],
+[data-visual-control] [data-visual]:not([data-visual="base"]),
+[data-history] [data-visual="hover"],
+[data-history][data-expanded="true"] [data-history-collapsed],
+[data-history][data-expanded="false"] [data-history-expanded],
 [data-panel-state][hidden] {
   display: none;
 }
 
-.artboard :is(a, .variant):focus-visible {
+[data-visual-control]:is(:hover, :focus-visible) [data-visual="base"],
+[data-visual-control]:active [data-visual="hover"],
+[data-history]:is(:hover, :has([data-history-button]:focus-visible)) [data-visual="base"] {
+  display: none;
+}
+
+[data-visual-control]:is(:hover, :focus-visible):not(:active) [data-visual="hover"],
+[data-visual-control]:active [data-visual="pressed"],
+[data-history]:is(:hover, :has([data-history-button]:focus-visible)) [data-visual="hover"] {
+  display: inline;
+}
+
+[data-visual-control]:active [data-visual="base"] {
+  display: none;
+}
+
+.desktop :is(a, [data-visual-control], [data-history-button]):focus-visible {
   outline: 3px solid #0a7388;
   outline-offset: 3px;
 }
 
 .model-slot {
+  position: relative;
   width: 100%;
   height: 100%;
   overflow: hidden;
   border-radius: 4px;
+  background: linear-gradient(#f2f7fa 8%, #fff 8%, #e8f3f8 92%, #f2f7fa 92%);
 }
 
 model-viewer {
   display: block;
   width: 100%;
   height: 100%;
-  opacity: 0;
   --poster-color: transparent;
-  --progress-bar-height: 0;
+  --progress-bar-color: #0a7388;
 }
 
-model-viewer[data-ready] {
-  opacity: 1;
-  background: linear-gradient(#f3f8fa 8%, #fdfdfd 8%, #e8f3f8 92%, #f3f8fa 92%);
+[data-model-status] {
+  position: absolute;
+  top: 45%;
+  width: 100%;
+  text-align: center;
+  font: 24px system-ui, sans-serif;
+  color: #172832;
 }
-
-model-viewer:not([data-ready]) {
-  pointer-events: none;
-}
-
-/* Preserve the author’s background; the original vector remains the no-WebGL fallback. */
-.model-slot--original model-viewer[data-ready] {
-  background: transparent;
-}
-.model-fallback[hidden] {
-  display: none;
-}
-.sticky-toolbar svg a {
-  pointer-events: auto;
-}
-.sticky-toolbar a:focus-visible {
-  outline: 3px solid #0a7388;
-  outline-offset: 3px;
-}
-
-/* WEB-002: separate transparent text overlays in the tab strip must not steal clicks. */
-[data-panel] g:has(> [data-panel-target]) > :not([data-panel-target]) .selectable-copy {
-  pointer-events: none;
-}
-
-/* WEB-003: the loaded model has a transparent background; keep the offline poster until load. */
-.model-slot--technical model-viewer[data-ready] { background: transparent; }

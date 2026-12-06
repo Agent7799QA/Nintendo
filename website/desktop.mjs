@@ -1,65 +1,58 @@
-for (const interaction of document.querySelectorAll('[data-initial]')) {
-  // WEB-001: SVG clipping/effects may introduce arbitrarily deep wrappers.
-  // Exclude nested interactions and nested states owned by a child variant.
-  const states = new Map([...interaction.querySelectorAll('[data-state]')]
-    .filter((state) => state.closest('[data-initial]') === interaction &&
-      !interaction.contains(state.parentElement.closest('[data-state]')))
-    .map((state) => [state.dataset.state, state]));
-  const initial = interaction.dataset.initial;
-  let committed = initial;
-  let current = states.get(initial);
-  if (!current) continue;
-
-  function show(id) {
-    const next = states.get(id);
-    if (!next || next === current) return;
-    current.setAttribute('hidden', '');
-    next.removeAttribute('hidden');
-    current = next;
+for (const disclosure of document.querySelectorAll('[data-history]')) {
+  const button = disclosure.querySelector('[data-history-button]');
+  function toggle() {
+    const expanded = disclosure.dataset.expanded === 'false';
+    disclosure.dataset.expanded = String(expanded);
+    button.setAttribute('aria-expanded', String(expanded));
   }
-
-  function commit() {
-    const target = current.dataset.click || states.get(committed)?.dataset.hover;
-    if (!target) return;
-    const clickTarget = current.dataset.click || states.get(target)?.dataset.click;
-    if (!states.has(clickTarget)) return;
-    committed = clickTarget;
-    show(committed);
-    if (interaction.hasAttribute('aria-expanded')) {
-      const initiallyExpanded = interaction.dataset.expandedInitial === 'true';
-      interaction.setAttribute('aria-expanded', String((committed === initial) === initiallyExpanded));
-    }
-  }
-
-  interaction.addEventListener('pointerenter', () => show(current.dataset.hover));
-  interaction.addEventListener('pointerleave', () => show(committed));
-  interaction.addEventListener('click', commit);
-  interaction.addEventListener('keydown', (event) => {
+  disclosure.addEventListener('click', () => {
+    if (getSelection()?.isCollapsed !== false) toggle();
+  });
+  button.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     event.preventDefault();
-    commit();
+    toggle();
   });
 }
 
 for (const panel of document.querySelectorAll('[data-panel]')) {
   const states = new Map([...panel.querySelectorAll('[data-panel-state]')]
     .map((state) => [state.dataset.panelState, state]));
-  let current = [...states.values()].find((state) => !state.hasAttribute('hidden'));
-  function changePanel(event) {
-    const button = event.target.closest('[data-panel-target]');
-    const next = states.get(button?.dataset.panelTarget);
-    if (!next || next === current) return;
-    event.preventDefault();
-    const keyboard = event.type === 'keydown';
-    const index = [...current.querySelectorAll('[data-panel-target]')].indexOf(button);
-    current.setAttribute('hidden', '');
-    next.removeAttribute('hidden');
-    current = next;
-    if (keyboard) next.querySelectorAll('[data-panel-target]')[index]?.focus();
+  const tabs = [...panel.querySelectorAll('[data-panel-target]')];
+  let selected = tabs.find((tab) => tab.getAttribute('aria-selected') === 'true');
+
+  function select(tab) {
+    if (tab === selected) return;
+    states.get(selected.dataset.panelTarget).setAttribute('hidden', '');
+    selected.setAttribute('aria-selected', 'false');
+    selected.setAttribute('tabindex', '-1');
+    selected = tab;
+    states.get(tab.dataset.panelTarget).removeAttribute('hidden');
+    tab.setAttribute('aria-selected', 'true');
+    tab.setAttribute('tabindex', '0');
+    tab.focus({ preventScroll: true });
   }
-  panel.addEventListener('click', changePanel);
+
+  panel.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-panel-target]');
+    if (button) select(button);
+  });
   panel.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') changePanel(event);
+    const button = event.target.closest('[data-panel-target]');
+    if (!button) return;
+    const index = tabs.indexOf(button);
+    let next;
+    switch (event.key) {
+      case 'Enter':
+      case ' ': next = button; break;
+      case 'ArrowRight': next = tabs[(index + 1) % tabs.length]; break;
+      case 'ArrowLeft': next = tabs[(index + tabs.length - 1) % tabs.length]; break;
+      case 'Home': next = tabs[0]; break;
+      case 'End': next = tabs.at(-1); break;
+      default: return;
+    }
+    event.preventDefault();
+    select(next);
   });
 }
 
@@ -70,15 +63,11 @@ function syncRotation() {
 }
 syncRotation();
 motion.addEventListener('change', syncRotation);
-const fallback = document.querySelector('.model-fallback');
-model.addEventListener('load', () => {
-  model.setAttribute('data-ready', '');
-  fallback?.setAttribute('hidden', '');
-});
-model.addEventListener('error', () => {
-  model.removeAttribute('data-ready');
-  fallback?.removeAttribute('hidden');
-});
 
-import('https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js')
-  .catch((error) => console.warn('Nintendo 3DS viewer unavailable. The Figma illustration remains visible.', error));
+const modelStatus = document.querySelector('[data-model-status]');
+function showModelError() {
+  modelStatus.hidden = false;
+}
+model.addEventListener('load', () => { modelStatus.hidden = true; });
+model.addEventListener('error', showModelError);
+import('./vendor/model-viewer.min.js').catch(showModelError);

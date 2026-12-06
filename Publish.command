@@ -7,7 +7,9 @@ cd "$ROOT"
 fail() { echo "$*" >&2; exit 1; }
 trap 'echo "Публикация прервана; проверьте сообщения выше." >&2' ERR
 
-for name in index.html desktop.css desktop.mjs .nojekyll; do
+VIEWER=vendor/model-viewer.min.js
+VIEWER_LICENSE=vendor/model-viewer.LICENSE
+for name in index.html desktop.css desktop.mjs .nojekyll "$VIEWER" "$VIEWER_LICENSE"; do
   [[ -f "$SITE/$name" && ! -L "$SITE/$name" ]] || fail "Нет файла сборки: $SITE/$name. Сначала запустите Start.command."
 done
 MODEL=assets/models/nintendo-3ds/Nintendo3DS_CleanInteractive.glb
@@ -38,8 +40,8 @@ else
   rc=$?
   [[ "$rc" == 2 ]] || fail 'Не удалось проверить удалённую ветку gh-pages.'
 fi
-mkdir -p "$TMP/assets/figma" "$TMP/assets/models/nintendo-3ds"
-for name in index.html desktop.css desktop.mjs .nojekyll "$MODEL"; do
+mkdir -p "$TMP/assets/figma" "$TMP/assets/models/nintendo-3ds" "$TMP/vendor"
+for name in index.html desktop.css desktop.mjs .nojekyll "$MODEL" "$VIEWER" "$VIEWER_LICENSE"; do
   cp "$SITE/$name" "$TMP/$name"
 done
 count=0
