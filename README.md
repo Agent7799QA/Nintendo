@@ -1,6 +1,6 @@
 # Nintendo 3DS — landing and local Figma tools
 
-The desktop website builds from the December 5, 2026 `3DS(4).fig` design export. See [website/README.md](website/README.md) for local preview and
+The desktop website builds from the December 5, 2026 `3DS.fig` design export. See [website/README.md](website/README.md) for local preview and
 release preparation. The Tilda instructions below cover the earlier integration.
 
 An educational Nintendo 3DS landing page for presentation to the instructor. The Figma design remains the editable source of truth; Tilda will be the final delivery platform.

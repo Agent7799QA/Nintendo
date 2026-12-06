@@ -42,7 +42,7 @@ export function selectLayout({ meta, layers }) {
       parent(parent(onlinePanelId)) !== '249:62' || panel?.type !== 'INSTANCE' ||
       !panels.includes(nodeId(panel.symbolData?.symbolID)) ||
       !panels.every((id) => parent(id) === '272:38' && layers.get(id)?.type === 'SYMBOL')) {
-    throw new Error('Unrecognized Nintendo 3DS layout. Use the December 5, 2026 3DS(4).fig export.');
+    throw new Error('Unrecognized Nintendo 3DS layout. Use the December 5, 2026 3DS.fig export.');
   }
   return { rootId, root, navbarId, modelId, onlinePanelId, height: root.size.y };
 }

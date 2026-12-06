@@ -10,7 +10,7 @@ const repo = resolve(here, '..');
 const privateOutput = join(repo, '.local');
 const { values: { figma } } = parseArgs({ options: { figma: { type: 'string' } } });
 if (!figma) {
-  console.error('Usage: npm run build:website -- --figma "/absolute/path/to/3DS(4).fig"');
+  console.error('Usage: npm run build:website -- --figma "/absolute/path/to/3DS.fig"');
   process.exit(1);
 }
 

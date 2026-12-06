@@ -6,7 +6,7 @@ coverage/
 .vscode/
 *.log
 *.fig
-!/design/3DS(4).fig
+!/design/3DS.fig
 *.fig.bak
 .env
 .env.*

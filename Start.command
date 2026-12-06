@@ -12,8 +12,8 @@ fail() {
   exit 1
 }
 
-FIGMA="${NINTENDO_FIGMA:-$ROOT/design/3DS(4).fig}"
-[[ -f "$FIGMA" ]] || fail "Не найден макет: $FIGMA. Проверьте путь к макету в NINTENDO_FIGMA или наличие design/3DS(4).fig в рабочей копии."
+FIGMA="${NINTENDO_FIGMA:-$ROOT/design/3DS.fig}"
+[[ -f "$FIGMA" ]] || fail "Не найден макет: $FIGMA. Проверьте путь к макету в NINTENDO_FIGMA или наличие design/3DS.fig в рабочей копии."
 command -v npm >/dev/null 2>&1 || fail "Не найден npm. Установите Node.js 20+."
 command -v python3 >/dev/null 2>&1 || fail "Не найден Python 3."
 
