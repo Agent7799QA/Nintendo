@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuild the desktop website from the current local Figma export, then serve it.
+# Rebuild the desktop website from the tracked Figma export, then serve it.
 set -eu
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 ROOT="$(cd -- "$(dirname -- "$0")" && pwd)"
@@ -12,8 +12,8 @@ fail() {
   exit 1
 }
 
-FIGMA="${NINTENDO_FIGMA:-$ROOT/.local/3DS(4).fig}"
-[[ -f "$FIGMA" ]] || fail "Не найден макет: $FIGMA. Сохраните локальную копию в .local/3DS(4).fig."
+FIGMA="${NINTENDO_FIGMA:-$ROOT/design/3DS(4).fig}"
+[[ -f "$FIGMA" ]] || fail "Не найден макет: $FIGMA. Проверьте путь к макету в NINTENDO_FIGMA или наличие design/3DS(4).fig в рабочей копии."
 command -v npm >/dev/null 2>&1 || fail "Не найден npm. Установите Node.js 20+."
 command -v python3 >/dev/null 2>&1 || fail "Не найден Python 3."
 
