@@ -10,13 +10,13 @@ const repo = resolve(here, '..');
 const privateOutput = join(repo, '.local');
 const { values: { figma } } = parseArgs({ options: { figma: { type: 'string' } } });
 if (!figma) {
-  console.error('Usage: npm run build:website -- --figma "/absolute/path/to/Nintendo 3DS — Development.fig"');
+  console.error('Usage: npm run build:website -- --figma "/absolute/path/to/3DS.fig"');
   process.exit(1);
 }
 
 const design = loadDesign(await readFile(resolve(figma)));
 const { artwork, anchorMarkup, defs, assets, toolbar, width, height } = renderDesign(design);
-const toolbarMarkup = toolbar ? `<div class="sticky-toolbar" aria-hidden="true">
+const toolbarMarkup = toolbar ? `<div class="sticky-toolbar" role="navigation" aria-label="Разделы сайта">
       <svg viewBox="0 0 ${width} ${toolbar.height}" width="${width}" height="${toolbar.height}">${toolbar.artwork}</svg>
     </div>` : '';
 const html = `<!doctype html>
@@ -50,12 +50,17 @@ try {
   await Promise.all([
     mkdir(join(staging, 'assets', 'figma'), { recursive: true }),
     mkdir(join(staging, modelDirectory), { recursive: true }),
+    mkdir(join(staging, 'vendor'), { recursive: true }),
   ]);
   await Promise.all([
     writeFile(join(staging, 'index.html'), html),
     writeFile(join(staging, '.nojekyll'), ''),
     cp(join(here, 'desktop.css'), join(staging, 'desktop.css')),
     cp(join(here, 'desktop.mjs'), join(staging, 'desktop.mjs')),
+    cp(join(repo, 'node_modules', '@google', 'model-viewer', 'dist', 'model-viewer.min.js'),
+      join(staging, 'vendor', 'model-viewer.min.js')),
+    cp(join(repo, 'node_modules', '@google', 'model-viewer', 'LICENSE'),
+      join(staging, 'vendor', 'model-viewer.LICENSE')),
     cp(join(repo, modelDirectory, 'Nintendo3DS_CleanInteractive.glb'),
       join(staging, modelDirectory, 'Nintendo3DS_CleanInteractive.glb')),
     ...[...assets].map(([asset, data]) => writeFile(join(staging, asset), data)),
