@@ -1,0 +1,18 @@
+<!-- Page-specific HEAD code for the Tilda copy of 3DS (page 451533709).
+     Tilda executes this code on the published page, not in its editor preview. -->
+<style>
+@media (min-width:1200px) {
+  #allrecords { zoom:.625; }
+  #allrecords .t396__artboard > .t396__group,
+  #allrecords .t396__artboard > .t396__elem { translate:30vw 0; }
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var map = {'6589847101':'6627591701','6589950901':'6627591801','6589989801':'6627591901','6594717801':'6627592201','6618598201':'6627592401','6620537401':'6627592501'};
+  document.querySelectorAll('#allrecords a[href^="#rec"]').forEach(function (a) {
+    var id = a.getAttribute('href').slice(4);
+    if (map[id]) a.setAttribute('href', '#rec' + map[id]);
+  });
+});
+</script>
