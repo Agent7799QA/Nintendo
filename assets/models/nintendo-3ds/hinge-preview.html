@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nintendo 3DS — прототип шарнира</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/@google/model-viewer@4.1.0/dist/model-viewer.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:#f3f7f9;color:#203840}
+main{max-width:1050px;margin:0 auto;padding:24px}h1{font-size:26px;margin:0 0 10px}p{line-height:1.45}
+model-viewer{width:100%;height:560px;background:#fff;border:1px solid #d6e4e9;border-radius:12px}
+.controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:16px}button{font:inherit;padding:10px 18px;background:white;border:1px solid #9ebfc8;border-radius:8px;cursor:pointer}input{flex:1;min-width:180px}output{min-width:60px}
+</style></head><body><main>
+<h1>Прототип механики крышки</h1><p>Проверка подвижной крышки и шарнира. Это отдельный инженерный просмотрщик, не лендинг.</p>
+<model-viewer id="model" src="./Nintendo3DS_CleanInteractive.glb" alt="3D-модель Nintendo 3DS с подвижной крышкой" camera-controls disable-pan camera-orbit="-32deg 65deg auto" camera-target="0m 0.032m 0m" animation-name="LidClose" exposure="0.65" shadow-intensity="0.7"></model-viewer>
+<div class="controls"><button id="close" disabled>Закрыть</button><button id="open" disabled>Открыть</button><label for="angle">Угол</label><input id="angle" type="range" min="0" max="109" value="109" disabled><output id="value">109°</output></div>
+<p id="status" role="status">Загрузка модели…</p><p>Ось скорректирована по поперечным сечениям. Проверьте стык шарнира, закрытый корпус и отсутствие видимых зазоров со всех сторон. Толщина закрытой модели пока около 26 мм.</p>
+</main><script>
+const model=document.querySelector('#model'),slider=document.querySelector('#angle'),value=document.querySelector('#value'),status=document.querySelector('#status'),open=document.querySelector('#open'),close=document.querySelector('#close');
+let ready=false,frame=0;
+function setAngle(angle){if(!ready)return;const a=Math.max(0,Math.min(109,angle));model.pause();model.currentTime=model.duration*(109-a)/109;slider.value=String(Math.round(a));value.textContent=Math.round(a)+'°';}
+function animate(target){cancelAnimationFrame(frame);const from=Number(slider.value);if(matchMedia('(prefers-reduced-motion: reduce)').matches){setAngle(target);return;}const start=performance.now();function tick(now){const t=Math.min(1,(now-start)/650);setAngle(from+(target-from)*(t*t*(3-2*t)));if(t<1)frame=requestAnimationFrame(tick);}frame=requestAnimationFrame(tick);}
+model.addEventListener('load',()=>{model.animationName='LidClose';model.pause();if(!model.availableAnimations.includes('LidClose')||!model.duration){status.textContent='Анимация не найдена';return;}ready=true;[slider,open,close].forEach(c=>c.disabled=false);setAngle(109);status.textContent='Готово. Вращайте модель мышью и проверяйте крышку.';});
+model.addEventListener('error',()=>{ready=false;cancelAnimationFrame(frame);[slider,open,close].forEach(c=>c.disabled=true);status.textContent='Не удалось загрузить GLB.';});
+slider.addEventListener('input',()=>{cancelAnimationFrame(frame);setAngle(Number(slider.value));});open.addEventListener('click',()=>animate(109));close.addEventListener('click',()=>animate(0));
+</script></body></html>
