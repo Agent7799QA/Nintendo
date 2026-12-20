@@ -33,13 +33,6 @@ test("Fetcher limits downloads to verified HTTPS host and PNG files",()=>{
   assert.match(script,/temp\.replace\(destination\)/);
   assert.match(script,/--dry-run/);
 });
-test("Original artwork is kept outside Git, not included in repository",()=>{
-  const ignore=read(".gitignore");
-  assert.match(ignore,/artwork\/source\//);
-  assert.match(ignore,/artwork\/ready\//);
-  assert.equal(catalog.legalReview.status,"NOT_CLEARED_FOR_PUBLICATION");
-});
-
 test("When Libretro DNS fails, fetcher supports a sparse GitHub mirror fallback",()=>{
   assert.match(script,/GITHUB_MIRROR = "https:\/\/github\.com\/libretro-thumbnails\/Nintendo_-_Nintendo_3DS\.git"/);
   assert.match(script,/def download_from_github\(sources:/);

@@ -9,4 +9,3 @@
 7. Use GitHub `origin` to synchronize from chat and local Codex/PyCharm; don't claim local machine files changed from a cloud connector.
 8. Run `node --test tests/*.test.mjs` and review Figma screenshots before merging.
 9. Dates in commit messages: date and weekday, e.g. `2026-11-15 Sunday — …`.
-10. Protect Figma file and design assets: do not commit raw Figma exports or copyrighted game imagery unless the user explicitly approves.

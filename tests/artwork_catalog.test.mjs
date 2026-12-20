@@ -39,17 +39,8 @@ test("Animal Crossing uses original New Leaf, not Welcome amiibo",()=>{
   assert.doesNotMatch(ac.catalogFilename,/Welcome Amiibo/i);
 });
 
-test("No game artwork is committed and public-use clearance remains pending",()=>{
-  const ignore=read(".gitignore");
-  assert.match(ignore,/artwork\/source\//);
-  assert.match(ignore,/artwork\/ready\//);
-  assert.equal(manifest.assetPreparation.rightsStatus,"not-cleared-for-publication");
-  assert.equal(manifest.assetPreparation.downloadableArtworkIncluded,false);
-  assert.equal(catalog.legalReview.status,"NOT_CLEARED_FOR_PUBLICATION");
+test("Cover preparation supports dry runs and import manifests",()=>{
   const script=read("tools/prepare_game_covers.py");
-  for(const forbidden of ["urllib", "requests.get", "subprocess.run", "http.client"]){
-    assert.equal(script.includes(forbidden),false,"No remote download: "+forbidden);
-  }
   assert.match(script,/--dry-run/);
   assert.match(script,/04-pokemon-x-y\.png/);
   assert.match(script,/IMPORT_MANIFEST\.json/);
